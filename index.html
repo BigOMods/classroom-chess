@@ -1332,6 +1332,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       if (hintCache.key !== key) startHint(key);
       if (wantArrow && hintCache.m) piecesEl.appendChild(arrowSvg(hintCache.m.from, hintCache.m.to, 'rgba(48,118,222,.85)'));
     }
+    /* control room: the brilliant move Stockfish found, as a teal arrow */
+    if (brill.tip && brill.tip.fen === E.toFen(game.s) && brillTipOn() && !finished && canMove())
+      brill.tip.moves.forEach(m => piecesEl.appendChild(arrowSvg(m.from, m.to, 'rgba(22,166,160,.9)')));
     $('liveEval').hidden = !wantEval;
     if (wantEval) {
       const ev = hintCache.score;
@@ -3375,7 +3378,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   $('adLockBtn').onclick = () => { admin = helper = false; editPiece = ''; TOGGLES.forEach(t => { prefs[t[0]] = false; }); store.set('cc-prefs', prefs); store.set('cc-admin', false); $('adminModal').hidden = true; applyTheme(); paintAdmin(); render(); toast('Locked on this device.'); };
   document.querySelectorAll('[data-lock-admin]').forEach(b => { b.onclick = $('adLockBtn').onclick; });
   const TOGGLES = [['adArrow', 'Best move', 'Stockfish shows a blue arrow'], ['adEval', 'Evaluation bar', 'See who is winning'], ['adTop3', 'Top 3 moves', 'Three arrows, best is boldest'], ['adMap', 'Control map', 'Green is yours, red is theirs'],
-    ['adAuto', 'Autopilot', 'Stockfish plays your moves'], ['adFast', 'Fast bots', 'Bots reply instantly'], ['adBrill', 'Brilliant alerts', 'Stockfish tells you when a brilliant move is there'], ['adBoom', 'Explosions', 'Captures blow up'], ['adCrown', 'Crown', 'A gold crown by your name'], ['adParty', 'Party mode', 'Confetti when you win']];
+    ['adAuto', 'Autopilot', 'Stockfish plays your moves'], ['adFast', 'Fast bots', 'Bots reply instantly'], ['adBrill', 'Brilliant alerts', 'Stockfish shows you brilliant moves with a teal arrow'], ['adBoom', 'Explosions', 'Captures blow up'], ['adCrown', 'Crown', 'A gold crown by your name'], ['adParty', 'Party mode', 'Confetti when you win']];
   function paintTile(id, k, label, desc) { const b = $(id), t = document.createElement('b'), d = document.createElement('small'); t.textContent = label; d.textContent = desc; b.textContent = ''; b.append(t, d); b.setAttribute('aria-pressed', !!prefs[k]); }
   function flipPref(k) { prefs[k] = !prefs[k]; store.set('cc-prefs', prefs); hintCache = { key: '', m: null }; paintAdmin(); render(); }
   TOGGLES.forEach(([id]) => { $(id).onclick = () => flipPref(id); });
@@ -3417,7 +3420,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   /* Brilliant moves. For everyone (unless switched off in Settings): Stockfish checks each position, and when
      anyone plays a brilliant move every screen in the game celebrates. Control room only: it also tells you
      when a brilliant move is on the board before you play it. */
-  const brill = { fen: '', job: 0, told: '', cache: new Map(), shown: '' };
+  const brill = { fen: '', job: 0, told: '', cache: new Map(), shown: '', tip: null };
   const brillMode = () => !review && (mode === 'bot' || mode === 'local' || mode === 'online');
   const brillFxOn = () => prefs.brillFx !== false && brillMode();
   const brillTipOn = () => admin && prefs.adBrill && brillMode();
@@ -3454,7 +3457,12 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     p.then(({ found }) => {
       if (!found.length || brill.told === fen || E.toFen(game.s) !== fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
       brill.told = fen;
-      toast(found.length > 1 ? '\u203C ' + found.length + ' brilliant moves are on the board. Can you find one?' : '\u203C A brilliant move is on the board. Can you find it?');
+      const moves = found.map(u => game.legal().find(x => E.uci(x) === u)).filter(Boolean);
+      if (!moves.length) return;
+      brill.tip = { fen, moves };
+      const sans = moves.map(m => E.san(game.s, m));
+      toast('\u203C Brilliant move: play ' + (sans.length > 1 ? sans.slice(0, -1).join(', ') + ' or ' + sans[sans.length - 1] : sans[0]) + '. Follow the teal arrow.');
+      render();
       tone(0, 988, .12, .08); setTimeout(() => tone(0, 1319, .16, .08), 130);
       board.classList.remove('brillhint'); void board.offsetWidth; board.classList.add('brillhint');
     });
