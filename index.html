@@ -664,6 +664,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
     <label class="setrow" for="setQueen"><span>Always promote to a queen</span><input type="checkbox" id="setQueen"></label>
     <label class="setrow" for="setPre"><span>Premoves (move on your opponent's turn)</span><input type="checkbox" id="setPre"></label>
     <label class="setrow" for="setChat"><span>Quick chat in online games</span><input type="checkbox" id="setChat"></label>
+    <label class="setrow" for="setBrill"><span>Celebrate brilliant moves</span><input type="checkbox" id="setBrill"></label>
     <label class="setrow" for="setConfirm"><span>Confirm before resigning</span><input type="checkbox" id="setConfirm"></label>
     <div class="setrow"><label for="setClock">Clock for new games</label><select class="inp clocksel" id="setClock"><option value="none">No clock</option><option value="1+0">1 minute</option><option value="3+0">3 minutes</option><option value="3+2">3 min + 2 sec a move</option><option value="5+0">5 minutes</option><option value="10+0">10 minutes</option><option value="15+10">15 min + 10 sec a move</option><option value="custom">Custom</option></select></div>
     <b>Sound</b>
@@ -2064,7 +2065,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     root.style.setProperty('--slide', prefs.anim === 'off' ? '0s' : prefs.anim === 'slow' ? '.32s' : '.16s');
     board.classList.toggle('nocoords', prefs.coords === false);
   }
-  const CHECKS = [['setCoords', 'coords'], ['setDots', 'dots'], ['setHi', 'hiLast'], ['setQueen', 'autoQueen'], ['setConfirm', 'confirmResign'], ['setPre', 'premove'], ['setChat', 'chat'], ['setSound', 'sound']];
+  const CHECKS = [['setCoords', 'coords'], ['setDots', 'dots'], ['setHi', 'hiLast'], ['setQueen', 'autoQueen'], ['setConfirm', 'confirmResign'], ['setPre', 'premove'], ['setChat', 'chat'], ['setBrill', 'brillFx'], ['setSound', 'sound']];
   const SEGS = [['setTheme', 'uiTheme'], ['setAnim', 'anim']];
   function paintSettings() {
     CHECKS.forEach(([id, k]) => { $(id).checked = prefs[k] !== false; });
@@ -3080,7 +3081,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       if (st.over) roomFinish(st.result, st.reason);
     } else if (msg.t === 'resign' && d.status === 'active') roomFinish(myColor === 'w' ? '1-0' : '0-1', 'resignation');
     else if (msg.t === 'bye') { room.oppLeft = true; if (d.status === 'active') oppGone(room, true); else render(); }
-    else if (msg.t === 'brill' && (msg.c === 'w' || msg.c === 'b') && typeof msg.san === 'string') showBrilliant(msg.c === myColor ? 'You' : names.opp || 'Your opponent', msg.san.slice(0, 10), msg.to);
+    else if (msg.t === 'brill' && (msg.c === 'w' || msg.c === 'b') && typeof msg.san === 'string') brillShow(num(msg.n, 0, 999, 0), msg.c === myColor ? 'You' : names.opp || 'Your opponent', msg.san.slice(0, 10), msg.to);
     else if (msg.t === 'say' && prefs.chat !== false && QC[msg.i]) showSay(myColor === 'w' ? 'b' : 'w', QC[msg.i]);
     else if (msg.t === 'rematch' && d.status === 'done') { room.wantOpp = { elo: num(msg.elo, 100, 4000, 300), rd: num(msg.rd, 50, 350, 200) }; if (room.wantMe) rematch(room); else { toast(names.opp + ' wants a rematch.'); render(); } }
     else if (msg.t === 'flag' && d.status === 'active') roomFinish(myColor === 'w' ? '1-0' : '0-1', 'timeout');
@@ -3413,11 +3414,13 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       e.animate([{ transform: 'scale(1.4)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * d + 'px,' + Math.sin(a) * d + 'px) scale(.2)', opacity: 0 }], { duration: 520 + Math.random() * 250, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => e.remove();
     }
   }
-  /* Brilliant alerts (control room only). Stockfish looks at every position in the game, using the same
-     test as game review: the best move gives up material and still keeps you at least level.
-     It tells you when one is there, and when anyone plays one, every screen in the game celebrates. */
-  const brill = { fen: '', res: null, job: 0, told: '' };
-  const brillOn = () => admin && prefs.adBrill && !review && (mode === 'bot' || mode === 'local' || mode === 'online');
+  /* Brilliant moves. For everyone (unless switched off in Settings): Stockfish checks each position, and when
+     anyone plays a brilliant move every screen in the game celebrates. Control room only: it also tells you
+     when a brilliant move is on the board before you play it. */
+  const brill = { fen: '', job: 0, told: '', cache: new Map(), shown: '' };
+  const brillMode = () => !review && (mode === 'bot' || mode === 'local' || mode === 'online');
+  const brillFxOn = () => prefs.brillFx !== false && brillMode();
+  const brillTipOn = () => admin && prefs.adBrill && brillMode();
   function brillFind(st, a) {
     if (!a || !a[0] || !a[0].u) return [];
     const legal = E.legal(st), wb = winPct(a[0].score), out = [];
@@ -3428,34 +3431,63 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     });
     return out;
   }
+  /* Stockfish's verdict for one position, worked out once and remembered */
+  function brillLook(st) {
+    const fen = E.toFen(st);
+    if (!brill.cache.has(fen)) {
+      if (brill.cache.size > 300) brill.cache.clear();
+      brill.cache.set(fen, engineAsk(fen, 900, 3).then(a => ({ a, found: brillFind(st, a) })).catch(() => ({ a: null, found: [] })));
+    }
+    return brill.cache.get(fen);
+  }
   function brillWatch() {
-    if (!brillOn() || finished) return;
+    if (!(brillFxOn() || brillTipOn()) || finished || !game.legal().length) return;
     const fen = E.toFen(game.s);
     if (brill.fen === fen) return brillTell();
-    if (!game.legal().length) return;
-    const job = ++brill.job, st = game.s; brill.fen = fen; brill.res = null;
-    engineAsk(fen, 900, 3).then(a => {
-      if (job !== brill.job || !a) return;
-      brill.res = { fen, m: brillFind(st, a) }; brillTell();
-    });
+    brill.fen = fen;
+    brillLook(game.s).then(() => brillTell());
   }
   function brillTell() {
-    const r = brill.res, fen = E.toFen(game.s);
-    if (!r || !r.m.length || r.fen !== fen || brill.told === fen || !brillOn() || finished || $('gameScreen').hidden) return;
+    const fen = E.toFen(game.s), p = brill.cache.get(fen);
+    if (!p || brill.told === fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
     if (mode !== 'local' && game.s.turn !== myColor) return;
-    brill.told = fen;
-    toast(r.m.length > 1 ? '‼ ' + r.m.length + ' brilliant moves are on the board. Can you find one?' : '‼ A brilliant move is on the board. Can you find it?');
-    tone(0, 988, .12, .08); setTimeout(() => tone(0, 1319, .16, .08), 130);
-    board.classList.remove('brillhint'); void board.offsetWidth; board.classList.add('brillhint');
+    p.then(({ found }) => {
+      if (!found.length || brill.told === fen || E.toFen(game.s) !== fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
+      brill.told = fen;
+      toast(found.length > 1 ? '\u203C ' + found.length + ' brilliant moves are on the board. Can you find one?' : '\u203C A brilliant move is on the board. Can you find it?');
+      tone(0, 988, .12, .08); setTimeout(() => tone(0, 1319, .16, .08), 130);
+      board.classList.remove('brillhint'); void board.offsetWidth; board.classList.add('brillhint');
+    });
   }
   function brillPlayed(before, rec) {
-    const r = brill.res;
-    if (!brillOn() || !r || r.fen !== E.toFen(before) || !r.m.includes(rec.uci)) return;
-    brill.res = null;
-    const mine = before.turn === myColor;
-    const who = mode === 'local' ? (before.turn === 'w' ? 'White' : 'Black') : mine ? 'You' : mode === 'bot' ? foe().name : names.opp || 'Your opponent';
-    setTimeout(() => showBrilliant(who, rec.san, rec.move.to), 250);
-    if (mode === 'online' && og && og.p2p) { try { rtcSend(og, { t: 'brill', c: before.turn, san: rec.san, to: rec.move.to }); } catch (e) {} }
+    if (!(brillFxOn() || brillTipOn())) return;
+    const g = game, n = g.moves.length;
+    brillLook(before).then(async ({ a, found }) => {
+      if (game !== g) return;
+      if (!found.includes(rec.uci)) {
+        /* Stockfish had little time, so it can miss a deep sacrifice. If the move gave something up,
+           check the position after it, the same way game review does. */
+        if (!a || !a[0] || !sacrifice(before, rec.move)) return;
+        const after = rec.move.next || E.make(before, rec.move), mate = !E.legal(after).length && E.inCheck(after);
+        const deep = await engineAsk(E.toFen(before), 2000, 2);
+        if (!deep || !deep[0] || game !== g) return;
+        let wp = 100;
+        if (deep[0].u === rec.uci) wp = winPct(deep[0].score);
+        else if (!mate) { const b = await engineAsk(E.toFen(after), 2000, 1); if (!b || !b[0] || game !== g) return; wp = winPct(-b[0].score); }
+        const top = winPct(deep[0].score), wb = Math.max(top, wp), alt = deep.find(x => x.u !== rec.uci), w2 = alt ? winPct(alt.score) : top;
+        if (!brilliantOk(before, rec.move, wb, wp, w2)) return;
+      }
+      const mine = before.turn === myColor;
+      const who = mode === 'local' ? (before.turn === 'w' ? 'White' : 'Black') : mine ? 'You' : mode === 'bot' ? foe().name : names.opp || 'Your opponent';
+      if (mode === 'online' && og && og.p2p) { try { rtcSend(og, { t: 'brill', c: before.turn, san: rec.san, to: rec.move.to, n }); } catch (e) {} }
+      brillShow(n, who, rec.san, rec.move.to);
+    });
+  }
+  /* each brilliant move is celebrated once, whether this screen spotted it or the other player's did */
+  function brillShow(n, who, san, sq) {
+    if (brill.shown === n + san || (prefs.brillFx === false && !brillTipOn())) return;
+    brill.shown = n + san;
+    setTimeout(() => showBrilliant(who, san, sq), 200);
   }
   function showBrilliant(who, san, sq) {
     document.querySelectorAll('.brillov').forEach(e => e.remove());
