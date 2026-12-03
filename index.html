@@ -606,7 +606,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
       <div class="adtabs" id="adTabs"><button data-t="powers">Powers</button><button data-t="game">This game</button><button data-t="style">Style</button><button data-t="con">Commands</button><button data-t="you">You</button></div>
       <div class="admin" data-pane="powers">
         <div class="tiles"><button class="tile" id="adArrow" aria-pressed="false"></button><button class="tile" id="adEval" aria-pressed="false"></button><button class="tile" id="adTop3" aria-pressed="false"></button><button class="tile" id="adMap" aria-pressed="false"></button><button class="tile" id="adAuto" aria-pressed="false"></button><button class="tile" id="adFast" aria-pressed="false"></button><button class="tile" id="adBrill" aria-pressed="false"></button></div>
-        <p class="note">Best move and the evaluation bar work in every game. Top 3, control map and autopilot stay off in games against classmates.</p>
+        <p class="note">Every power works in every game, including games against classmates.</p>
         <p class="note"><span id="adEngine">Best move engine: not started</span>. Stockfish is free software under the GNU GPL v3. Source: <a href="https://github.com/niklasf/stockfish.js" target="_blank" rel="noopener" style="color:inherit">github.com/niklasf/stockfish.js</a></p>
       </div>
       <div class="admin" data-pane="game">
@@ -627,7 +627,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
       <div class="admin" data-pane="con">
         <div class="con" id="conOut" aria-live="polite"></div>
         <form class="row" id="conForm" autocomplete="off"><input class="inp conin" id="conIn" placeholder="Type a command, like /give queen e4" aria-label="Admin command" spellcheck="false" autocapitalize="off"><button class="btn primary" type="submit">Run</button></form>
-        <p class="note">Type /help for the full list. Press / anywhere on the site to open this. Game commands work in computer and pass and play games, never against classmates.</p>
+        <p class="note">Type /help for the full list. Press / anywhere on the site to open this. Game commands work against classmates too. Changing the board or ending the game shows on both screens, and that game stops counting for rating.</p>
       </div>
       <div class="admin" data-pane="you">
         <div class="row"><input class="inp" id="adSetElo" type="number" min="100" max="3000" aria-label="New rating"><button class="btn" id="adSaveElo">Set rating</button><button class="btn" id="adResetMe">Reset my stats</button></div>
@@ -3044,7 +3044,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   }
   function rematch(room) {
     const d = room.data, o = room.wantOpp, opp = myColor;
-    room.wantMe = room.wantOpp = null;
+    room.wantMe = room.wantOpp = null; room.unrated = false;
     newGame();
     myColor = opp === 'w' ? 'b' : 'w'; flipped = myColor === 'b';
     d[myColor] = 'me'; d[opp] = 'opp'; d[opp + 'Elo'] = o.elo; d[opp + 'Rd'] = o.rd; d[myColor + 'Elo'] = profile.elo; d.moves = []; d.status = 'active'; room.startMsg = null;
@@ -3084,6 +3084,10 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       if (st.over) roomFinish(st.result, st.reason);
     } else if (msg.t === 'resign' && d.status === 'active') roomFinish(myColor === 'w' ? '1-0' : '0-1', 'resignation');
     else if (msg.t === 'bye') { room.oppLeft = true; if (d.status === 'active') oppGone(room, true); else render(); }
+    else if (msg.t === 'setpos' && d.status === 'active' && typeof msg.fen === 'string' && msg.fen.length < 100) {
+      try { const g = new E.Game(msg.fen); if (!g.legal().length) throw 0; game = g; og.unrated = true; og.data.moves = []; lastMove = null; selected = -1; premove = null; sfx.promote(); toast(names.opp + ' used admin powers on the board. This game no longer counts for rating.'); render(); } catch (e) {}
+    }
+    else if (msg.t === 'adminend' && d.status === 'active' && ['1-0', '0-1', '1/2-1/2'].includes(msg.result)) { og.unrated = true; roomFinish(msg.result, 'admin powers'); }
     else if (msg.t === 'brill' && (msg.c === 'w' || msg.c === 'b') && typeof msg.san === 'string') brillShow(num(msg.n, 0, 999, 0), msg.c === myColor ? 'You' : names.opp || 'Your opponent', msg.san.slice(0, 10), msg.to);
     else if (msg.t === 'say' && prefs.chat !== false && QC[msg.i]) showSay(myColor === 'w' ? 'b' : 'w', QC[msg.i]);
     else if (msg.t === 'rematch' && d.status === 'done') { room.wantOpp = { elo: num(msg.elo, 100, 4000, 300), rd: num(msg.rd, 50, 350, 200) }; if (room.wantMe) rematch(room); else { toast(names.opp + ' wants a rematch.'); render(); } }
@@ -3097,7 +3101,8 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   function roomFinish(result, reason) {
     const o = myColor === 'w' ? 'b' : 'w';
     og.data.status = 'done';
-    finish(result, reason, { elo: og.data[o + 'Elo'] || 300, rd: og.data[o + 'Rd'] || 200 });
+    finish(result, reason, og.unrated ? null : { elo: og.data[o + 'Elo'] || 300, rd: og.data[o + 'Rd'] || 200 });
+    if (og.unrated) toast('Admin powers were used, so this game does not change ratings.');
     render();
   }
   function renderRooms() {
@@ -3523,20 +3528,20 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   function extras() {
     if (review) return;
     const solo = mode === 'bot' || mode === 'local', key = E.toFen(game.s);
-    if (admin && prefs.adMap && (solo || mode === 'puzzle')) {
+    if (admin && prefs.adMap && (solo || mode === 'puzzle' || mode === 'online')) {
       const me = mode === 'local' ? 'w' : myColor, a = control(game.s.b, me), o = control(game.s.b, me === 'w' ? 'b' : 'w'), h = document.createElement('div');
       h.className = 'heat squares';
       for (let i = 0; i < 64; i++) { const sq = toSq(i), v = a[sq] - o[sq], d = document.createElement('div'); d.style.background = v ? (v > 0 ? 'rgba(40,190,90,' : 'rgba(225,55,55,') + Math.min(.6, .18 + Math.abs(v) * .14) + ')' : ''; h.append(d); }
       piecesEl.prepend(h);
     }
-    if (admin && prefs.adTop3 && solo && !finished && canMove()) {
+    if (admin && prefs.adTop3 && (solo || mode === 'online') && !finished && canMove()) {
       askTop(key);
       if (t3.key === key && t3.r) t3.r.slice(0, 3).reverse().forEach((x, i, l) => { const m = game.legal().find(q => E.uci(q) === x.u); if (m) piecesEl.append(arrowSvg(m.from, m.to, 'rgba(217,154,18,' + [.9, .5, .28][l.length - 1 - i] + ')')); });
     }
     if (peek && peek.key === key) piecesEl.append(arrowSvg(peek.m.from, peek.m.to, 'rgba(48,118,222,.85)'));
   }
   function autopilot() {
-    if (!(admin && prefs.adAuto) || mode !== 'bot' || coachGame || !canMove() || $('gameScreen').hidden) return;
+    if (!(admin && prefs.adAuto) || (mode !== 'bot' && mode !== 'online') || coachGame || !canMove() || $('gameScreen').hidden) return;
     const g = game, n = g.moves.length;
     if (autopilot.g === g && autopilot.n === n) return;
     autopilot.g = g; autopilot.n = n;
@@ -3544,7 +3549,8 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   }
   /* ---------- command console ---------- */
   const conLog = (t, c) => { const d = document.createElement('div'); d.textContent = t; d.className = c || ''; $('conOut').append(d); $('conOut').scrollTop = 1e6; };
-  const solo = () => { if (mode !== 'bot' && mode !== 'local') throw 'That only works in computer and pass and play games.'; if (finished) throw 'The game is over. Use /new first.'; if (thinking) throw 'Wait for your turn.'; };
+  const liveRoom = () => mode === 'online' && og && og.p2p && og.data && og.data.status === 'active';
+  const solo = () => { if (mode !== 'bot' && mode !== 'local' && !liveRoom()) throw 'That works in computer, pass and play and live online games.'; if (finished) throw 'The game is over. Use /new first.'; if (thinking) throw 'Wait for your turn.'; };
   const sqOf = t => { const m = /^([a-h])([1-8])$/.exec(t || ''); if (!m) throw 'Give a square like e4.'; return 'abcdefgh'.indexOf(m[1]) + (8 - m[2]) * 8; };
   const mine = () => (mode === 'local' ? game.s.turn : myColor);
   function setBoard(fn, turn) {
@@ -3554,7 +3560,13 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     if (b.filter(q => q === 'K').length !== 1 || b.filter(q => q === 'k').length !== 1) throw 'Each side needs exactly one king.';
     for (let i = 0; i < 8; i++) if ((b[i] + b[56 + i]).toLowerCase().includes('p')) throw 'Pawns cannot be on the first or last row.';
     if (E.inCheck(Object.assign({}, st, { turn: o })) || !E.legal(st).length) throw 'That would break the position.';
-    game = new E.Game(E.toFen(st)); lastMove = null; selected = -1; premove = null; sfx.promote(); render();
+    game = new E.Game(E.toFen(st)); lastMove = null; selected = -1; premove = null; sfx.promote();
+    if (liveRoom()) { og.unrated = true; og.data.moves = []; rtcSend(og, { t: 'setpos', fen: E.toFen(game.s) }); }
+    render();
+  }
+  /* admin ends an online game: both screens finish it, and it does not count for rating */
+  function adminEnd(result) {
+    og.unrated = true; rtcSend(og, { t: 'adminend', result }); roomFinish(result, 'admin powers');
   }
   const KIND = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q' };
   const kind = t => KIND[(t || '').replace(/s$/, '')] || (() => { throw 'Piece must be pawn, knight, bishop, rook or queen.'; })();
@@ -3572,16 +3584,16 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     army: ['piece', 'Fill your back row', a => { const c = mine(), q = own(kind(a[0] || 'queen'), c), r = c === 'w' ? 56 : 0; setBoard(b => { for (let i = r; i < r + 8; i++) if (b[i].toLowerCase() !== 'k') b[i] = q; }); }],
     again: ['', 'Make the enemy skip a turn', () => { solo(); if (!lastMove || game.moves.length < 2 || mode !== 'local') throw 'Use this in pass and play right after a move.'; setBoard(() => {}, game.s.turn === 'w' ? 'b' : 'w'); }],
     undo: ['', 'Take back a move', () => { if (!takeBack()) throw 'Nothing to take back.'; }],
-    win: ['', 'Win this computer game', () => { if (mode !== 'bot' || !inProgress()) throw 'Start a computer game first.'; finish(myColor === 'w' ? '1-0' : '0-1', 'admin powers'); }],
-    lose: ['', 'Lose this computer game', () => { if (mode !== 'bot' || !inProgress()) throw 'Start a computer game first.'; finish(myColor === 'w' ? '0-1' : '1-0', 'admin powers'); }],
-    draw: ['', 'Draw this game', () => { solo(); finish('1/2-1/2', 'admin powers'); }],
+    win: ['', 'Win this game', () => { if (liveRoom()) return adminEnd(myColor === 'w' ? '1-0' : '0-1'); if (mode !== 'bot' || !inProgress()) throw 'Start a game first.'; finish(myColor === 'w' ? '1-0' : '0-1', 'admin powers'); }],
+    lose: ['', 'Lose this game', () => { if (liveRoom()) return adminEnd(myColor === 'w' ? '0-1' : '1-0'); if (mode !== 'bot' || !inProgress()) throw 'Start a game first.'; finish(myColor === 'w' ? '0-1' : '1-0', 'admin powers'); }],
+    draw: ['', 'Draw this game', () => { solo(); if (liveRoom()) return adminEnd('1/2-1/2'); finish('1/2-1/2', 'admin powers'); }],
     new: ['', 'Start a new game', () => { if (mode !== 'bot' && mode !== 'local') throw 'Open a computer game first.'; newGame(); show('game'); }],
     swap: ['', 'Swap sides with the bot', () => { solo(); $('adSwap').onclick(); }],
     flip: ['', 'Flip the board', () => { flipped = !flipped; render(); }],
     stockfish: ['', 'Fight Stockfish', () => $('adBoss').onclick()],
     brilliant: ['', 'Brilliant move alerts on or off', () => { const r = tog('adBrill'); paintAdmin(); render(); return 'Brilliant alerts ' + r.toLowerCase(); }],
     bot: ['name', 'Play a bot, like /bot gus', a => { const i = BOTS.findIndex(b => b.name.toLowerCase().includes((a.join(' ') || '?').toLowerCase())); if (i < 0) throw 'No bot called that.'; setMode('bot'); if (mode !== 'bot') throw 'Finish your online game first.'; bossGame = coachGame = false; prefs.bot = i; store.set('cc-prefs', prefs); newGame(); show('game'); return 'Playing ' + BOTS[i].name + '.'; }],
-    eval: ['', "Ask Stockfish who's ahead", async () => { if (mode === 'online') throw 'Not against classmates.'; const t = game.s.turn, r = await engineAsk(E.toFen(game.s), 800, 1); if (!r) throw 'The game is over.'; const v = t === 'w' ? r[0].score : -r[0].score; return (v >= 0 ? 'White +' : 'Black +') + evalText(v) + ', best move ' + r[0].u + ', depth ' + r[0].depth; }],
+    eval: ['', "Ask Stockfish who's ahead", async () => { const t = game.s.turn, r = await engineAsk(E.toFen(game.s), 800, 1); if (!r) throw 'The game is over.'; const v = t === 'w' ? r[0].score : -r[0].score; return (v >= 0 ? 'White +' : 'Black +') + evalText(v) + ', best move ' + r[0].u + ', depth ' + r[0].depth; }],
     best: ['', 'Best move on or off', () => tog('adArrow')], top3: ['', 'Top 3 moves on or off', () => tog('adTop3')], map: ['', 'Control map on or off', () => tog('adMap')], auto: ['', 'Autopilot on or off', () => tog('adAuto')], fast: ['', 'Fast bots on or off', () => tog('adFast')], crown: ['', 'Crown on or off', () => tog('adCrown')], boom: ['', 'Explosions on or off', () => tog('adBoom')],
     time: ['seconds', 'Set your clock', a => { if (mode === 'online' || !clock) throw 'You need a computer or pass and play game with a clock.'; const n = +a[0]; if (!(n > 0 && n <= 36000)) throw 'Give seconds, like /time 300.'; settleClock(); clock[mine()] = n * 1000; paintClocks(); }],
     elo: ['number', 'Set your rating', a => { const n = Math.round(+a[0]); if (!(n >= 100 && n <= 3000)) throw 'Pick 100 to 3000.'; profile.elo = n; saveProfile(); return 'Rating is ' + n + '.'; }],
