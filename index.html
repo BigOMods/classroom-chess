@@ -2414,14 +2414,22 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     };
     return (engQ = engQ.then(run, run));
   }
+  /* Like chess.com: a move is a sacrifice when, after it, the other side can win at least a minor piece's worth
+     from you (the piece that moved, or any piece you left hanging), counting what you just took. */
   function sacrifice(st, m) {
-    const v = PVAL[m.piece.toLowerCase()]; if (v < 3) return false;
-    const takes = E.legal(m.next).filter(r => r.to === m.to);
-    if (!takes.length) return false;
-    takes.sort((a, b) => PVAL[a.piece.toLowerCase()] - PVAL[b.piece.toLowerCase()]);
-    const back = E.legal(takes[0].next).some(x => x.to === m.to), loss = back ? v - PVAL[takes[0].piece.toLowerCase()] : v;
-    return loss - (m.captured ? PVAL[m.captured.toLowerCase()] : 0) >= 2;
+    const next = m.next || E.make(st, m), me = st.turn, gain = m.captured ? PVAL[m.captured.toLowerCase()] : 0;
+    let worst = 0;
+    E.legal(next).forEach(r => {
+      if (!r.captured || E.colorOf(r.captured) !== me) return;
+      const v = PVAL[r.captured.toLowerCase()]; if (v < 3) return;
+      const back = E.legal(r.next).some(x => x.to === r.to), loss = back ? v - PVAL[r.piece.toLowerCase()] : v;
+      if (loss > worst) worst = loss;
+    });
+    return worst - gain >= 2;
   }
+  /* A brilliant move: a sacrifice that is as good as the best move (within 3%), leaves you at least close to level,
+     and you were not already completely winning without it. */
+  const brilliantOk = (st, m, wBest, wPlayed, w2) => wBest - wPlayed < 3 && wPlayed >= 40 && w2 < 97 && E.legal(st).length > 1 && sacrifice(st, m);
   const wide = () => matchMedia('(min-width: 1000px)').matches;
   let placed = '';
   function placeReview() {
@@ -2464,7 +2472,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       const prev = me.plies[i - 1], retake = i > 0 && g.moves[i - 1].move.captured && g.moves[i - 1].move.to === rec.move.to;
       let cls = same || mated ? 'best' : drop < 2 ? 'excellent' : drop < 5 ? 'good' : drop < 10 ? 'inaccuracy' : drop < 20 ? 'mistake' : 'blunder';
       if (i < bookTo && drop < 8) cls = 'book';
-      else if ((same || drop < 1.5) && legal.length > 1 && wp >= 45 && w2 < 92 && sacrifice(st, rec.move)) cls = 'brilliant';
+      else if (brilliantOk(st, rec.move, wb, mated ? 100 : wp, same ? w2 : wb)) cls = 'brilliant';
       else if (same && legal.length > 1 && a[1] && wb - w2 >= 15 && !retake && wb > 35) cls = 'great';
       else if (drop >= 10 && prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && wp >= 42) cls = 'miss';
       me.plies.push({ cls, color: st.turn, best: bestM, bestSan: E.san(st, bestM), mate: a[0].score >= 90000, drop,
@@ -3411,11 +3419,14 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   const brill = { fen: '', res: null, job: 0, told: '' };
   const brillOn = () => admin && prefs.adBrill && !review && (mode === 'bot' || mode === 'local' || mode === 'online');
   function brillFind(st, a) {
-    const legal = E.legal(st), m = a && a[0] && legal.find(x => E.uci(x) === a[0].u);
-    if (!m || legal.length < 2) return null;
-    if (!m.next) m.next = E.make(st, m);
-    const wb = winPct(a[0].score), w2 = a[1] ? winPct(a[1].score) : wb;
-    return wb >= 45 && w2 < 92 && sacrifice(st, m) ? m : null;
+    if (!a || !a[0] || !a[0].u) return [];
+    const legal = E.legal(st), wb = winPct(a[0].score), out = [];
+    a.forEach((line, i) => {
+      const m = legal.find(x => E.uci(x) === line.u); if (!m) return;
+      const others = a.filter((o, j) => j !== i), w2 = others.length ? winPct(others[0].score) : wb;
+      if (brilliantOk(st, m, wb, winPct(line.score), w2)) out.push(E.uci(m));
+    });
+    return out;
   }
   function brillWatch() {
     if (!brillOn() || finished) return;
@@ -3423,23 +3434,23 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     if (brill.fen === fen) return brillTell();
     if (!game.legal().length) return;
     const job = ++brill.job, st = game.s; brill.fen = fen; brill.res = null;
-    engineAsk(fen, 700, 2).then(a => {
+    engineAsk(fen, 900, 3).then(a => {
       if (job !== brill.job || !a) return;
       brill.res = { fen, m: brillFind(st, a) }; brillTell();
     });
   }
   function brillTell() {
     const r = brill.res, fen = E.toFen(game.s);
-    if (!r || !r.m || r.fen !== fen || brill.told === fen || !brillOn() || finished || $('gameScreen').hidden) return;
+    if (!r || !r.m.length || r.fen !== fen || brill.told === fen || !brillOn() || finished || $('gameScreen').hidden) return;
     if (mode !== 'local' && game.s.turn !== myColor) return;
     brill.told = fen;
-    toast('‼ A brilliant move is on the board. Can you find it?');
+    toast(r.m.length > 1 ? '‼ ' + r.m.length + ' brilliant moves are on the board. Can you find one?' : '‼ A brilliant move is on the board. Can you find it?');
     tone(0, 988, .12, .08); setTimeout(() => tone(0, 1319, .16, .08), 130);
     board.classList.remove('brillhint'); void board.offsetWidth; board.classList.add('brillhint');
   }
   function brillPlayed(before, rec) {
     const r = brill.res;
-    if (!brillOn() || !r || !r.m || r.fen !== E.toFen(before) || E.uci(r.m) !== rec.uci) return;
+    if (!brillOn() || !r || r.fen !== E.toFen(before) || !r.m.includes(rec.uci)) return;
     brill.res = null;
     const mine = before.turn === myColor;
     const who = mode === 'local' ? (before.turn === 'w' ? 'White' : 'Black') : mine ? 'You' : mode === 'bot' ? foe().name : names.opp || 'Your opponent';
