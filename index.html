@@ -3158,6 +3158,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     }
     else if (msg.t === 'clk' && d.status === 'active' && clock && (msg.side === 'w' || msg.side === 'b') && typeof msg.ms === 'number') { settleClock(); clock[msg.side] = Math.max(0, Math.min(msg.ms, 36000000)); og.unrated = true; paintClocks(); toast(names.opp + ' used admin powers on the clock. This game no longer counts for rating.'); }
     else if (msg.t === 'adminend' && d.status === 'active' && ['1-0', '0-1', '1/2-1/2'].includes(msg.result)) { og.unrated = true; roomFinish(msg.result, 'admin powers'); }
+    else if (msg.t === 'fx' && typeof msg.k === 'string') fxRecv(msg);
     else if (msg.t === 'brill' && (msg.c === 'w' || msg.c === 'b') && typeof msg.san === 'string') brillShow(num(msg.n, 0, 999, 0), msg.c === myColor ? 'You' : names.opp || 'Your opponent', msg.san.slice(0, 10), msg.to);
     else if (msg.t === 'say' && prefs.chat !== false && QC[msg.i]) showSay(myColor === 'w' ? 'b' : 'w', QC[msg.i]);
     else if (msg.t === 'rematch' && d.status === 'done') { room.wantOpp = { elo: num(msg.elo, 100, 4000, 300), rd: num(msg.rd, 50, 350, 200) }; if (room.wantMe) rematch(room); else { toast(names.opp + ' wants a rematch.'); render(); } }
@@ -3677,7 +3678,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     move: ['from to', 'Teleport any piece', a => { const f = sqOf(a[0]), t = sqOf(a[1]); setBoard(b => { if (!b[f]) throw 'Nothing is there.'; if (b[t].toLowerCase() === 'k') throw 'A king is there.'; b[t] = b[f]; b[f] = ''; }); }],
     upgrade: ['piece', 'Turn all your pawns into it', a => { const q = own(kind(a[0] || 'queen'), mine()), p = own('p', mine()); setBoard(b => b.forEach((x, i) => { if (x === p) b[i] = q; })); }],
     wipe: ['piece', "Delete the enemy's pieces", a => { const c = mine() === 'w' ? 'b' : 'w', q = own(kind(a[0]), c); setBoard(b => b.forEach((x, i) => { if (x === q) b[i] = ''; })); }],
-    nuke: ['square', 'Blow up a 3x3 area', a => { const sq = sqOf(a[0]); setBoard(b => { for (let i = 0; i < 64; i++) if (Math.abs((i >> 3) - (sq >> 3)) < 2 && Math.abs((i & 7) - (sq & 7)) < 2 && b[i].toLowerCase() !== 'k') b[i] = ''; }); boom(sq); fx('quake', 1000); }],
+    nuke: ['square', 'Blow up a 3x3 area', a => { const sq = sqOf(a[0]); setBoard(b => { for (let i = 0; i < 64; i++) if (Math.abs((i >> 3) - (sq >> 3)) < 2 && Math.abs((i & 7) - (sq & 7)) < 2 && b[i].toLowerCase() !== 'k') b[i] = ''; }); boom(sq); fx('quake', 1000); if (liveRoom()) rtcSend(og, { t: 'fx', k: 'nuke', sq }); }],
     army: ['piece', 'Fill your back row', a => { const c = mine(), q = own(kind(a[0] || 'queen'), c), r = c === 'w' ? 56 : 0; setBoard(b => { for (let i = r; i < r + 8; i++) if (b[i].toLowerCase() !== 'k') b[i] = q; }); }],
     again: ['', 'Take another turn (the enemy skips theirs)', () => { if (mode === 'bot' && thinking) { clearTimeout(botTimer); thinking = false; } if (mode !== 'local' && game.s.turn === mine()) throw 'It is already your turn.'; setBoard(() => {}, mode === 'local' ? (game.s.turn === 'w' ? 'b' : 'w') : mine()); return 'Your turn again.'; }],
     steal: ['square', 'Turn an enemy piece into yours', a => { const sq = sqOf(a[0]); setBoard(b => { const q = b[sq]; if (!q || q.toLowerCase() === 'k' || E.colorOf(q) === mine()) throw 'Pick an enemy piece that is not the king.'; b[sq] = own(q.toLowerCase(), mine()); }); return 'Stolen.'; }],
@@ -3763,6 +3764,22 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     if (!groups.length) throw 'Groups: ' + CMD_GROUPS.map(g => g[0].toLowerCase().split(' ')[0]).join(', ');
     return groups.map(g => '── ' + g[0].toUpperCase() + ' ──\n' + g[2].filter(k => CMDS[k]).map(cmdLine).join('\n')).join('\n\n') + (want ? '' : '\n\n' + Object.keys(CMDS).length + ' commands. Try /help board to see one group.');
   }];
+  /* show fun commands on the other player's screen too */
+  const FX_ONE = { confetti: () => confetti(), fireworks: () => { confetti(); setTimeout(confetti, 500); setTimeout(confetti, 1000); }, snow: () => snow(), spin: () => fx('spin', 1300), quake: () => fx('quake', 1000), flash: () => fx('flash', 900) };
+  const FX_TOG = { rainbow: 'rainbow', giant: 'giant', tiny: 'tiny', disco: 'disco', tilt: 'tilt', upside: 'upside', blindfold: 'blind' };
+  Object.keys(FX_ONE).concat(Object.keys(FX_TOG)).forEach(k => {
+    if (!CMDS[k]) return;
+    const run = CMDS[k][2];
+    CMDS[k][2] = a => { const r = run(a); if (liveRoom()) rtcSend(og, { t: 'fx', k, on: FX_TOG[k] ? board.classList.contains(FX_TOG[k]) : undefined }); return r; };
+  });
+  function fxRecv(msg) {
+    const who = names.opp || 'Your opponent';
+    if (msg.k === 'nuke' && typeof msg.sq === 'number' && msg.sq >= 0 && msg.sq < 64) { boom(msg.sq); fx('quake', 1000); toast(who + ' used /nuke'); return; }
+    if (FX_ONE[msg.k]) FX_ONE[msg.k]();
+    else if (FX_TOG[msg.k]) { if (msg.k === 'giant' && msg.on) board.classList.remove('tiny'); if (msg.k === 'tiny' && msg.on) board.classList.remove('giant'); board.classList.toggle(FX_TOG[msg.k], !!msg.on); }
+    else return;
+    toast(who + ' used /' + msg.k + (FX_TOG[msg.k] ? (msg.on ? ' (on)' : ' (off)') : ''));
+  }
   /* clickable command list under the console */
   (function buildCmdList() {
     const box = $('cmdList'); if (!box) return;
