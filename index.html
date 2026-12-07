@@ -613,7 +613,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
         <div class="row"><button class="btn primary" id="adBoss">Fight Stockfish</button><button class="btn" id="adSwap">Swap sides</button><button class="btn" id="adUndo">Take back</button><button class="btn" id="adWin">Instant win</button></div>
         <b>Board editor</b>
         <div class="palette" id="adPalette"></div>
-        <p class="note">Pick a piece, close this window, then click squares in a computer game. Pick it again to stop. Kings cannot be moved or removed.</p>
+        <p class="note">Pick a piece, close this window, then click squares in any game, including against classmates (both boards change, and that game stops counting for rating). Pick it again to stop. Kings cannot be moved or removed.</p>
         <b>Positions</b>
         <div class="row"><input class="inp" id="adFen" autocomplete="off" spellcheck="false" placeholder="Paste a FEN position" aria-label="Position in FEN"><button class="btn" id="adFenGo">Play it</button><button class="btn" id="adCopy">Copy this game</button></div>
         <textarea class="inp" id="adPgn" rows="4" readonly hidden aria-label="Game moves in PGN"></textarea>
@@ -1332,6 +1332,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       if (hintCache.key !== key) startHint(key);
       if (wantArrow && hintCache.m) piecesEl.appendChild(arrowSvg(hintCache.m.from, hintCache.m.to, 'rgba(48,118,222,.85)'));
     }
+    drawMarks();
     /* control room: the brilliant move Stockfish found, as a teal arrow */
     if (brill.tip && brill.tip.fen === E.toFen(game.s) && brillTipOn() && !finished && canMove())
       brill.tip.moves.forEach(m => piecesEl.appendChild(arrowSvg(m.from, m.to, 'rgba(22,166,160,.9)')));
@@ -1542,11 +1543,39 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     }, (admin || helper) && prefs.adFast ? 80 : 450 + Math.random() * 350);
   }
 
+  /* your own arrows and rings, like on chess.com: right-click and drag for an arrow, right-click a square to ring it.
+     Hold Shift for green, Ctrl or Alt for red. A left click or the next move clears them. */
+  const marks = { arrows: new Map(), rings: new Map(), key: '', from: -1 };
+  const markColor = e => e.shiftKey ? 'rgba(76,175,80,.82)' : (e.ctrlKey || e.altKey) ? 'rgba(226,64,52,.82)' : 'rgba(255,170,0,.82)';
+  function clearMarks() { if (!marks.arrows.size && !marks.rings.size) return false; marks.arrows.clear(); marks.rings.clear(); renderPieces(); return true; }
+  function drawMarks() {
+    const key = E.toFen(review ? view() : game.s);
+    if (marks.key !== key) { marks.key = key; marks.arrows.clear(); marks.rings.clear(); }
+    if (marks.rings.size) {
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 8 8'); svg.setAttribute('class', 'arrow');
+      marks.rings.forEach((col, sq) => { const i = toSq(sq), c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', (i & 7) + .5); c.setAttribute('cy', (i >> 3) + .5); c.setAttribute('r', .44); c.setAttribute('fill', 'none'); c.setAttribute('stroke', col); c.setAttribute('stroke-width', '.07'); svg.append(c); });
+      piecesEl.appendChild(svg);
+    }
+    marks.arrows.forEach((col, k) => { const [f, t] = k.split('-').map(Number); piecesEl.appendChild(arrowSvg(f, t, col)); });
+  }
+  board.addEventListener('pointerdown', e => {
+    if (e.button === 2) { marks.from = sqAt(e.clientX, e.clientY); if (premove) { premove = null; renderSquares(); } return; }
+  }, true);
+  board.addEventListener('pointerup', e => {
+    if (e.button !== 2 || marks.from < 0) return;
+    const f = marks.from, t = sqAt(e.clientX, e.clientY), col = markColor(e); marks.from = -1;
+    if (t < 0) return;
+    const m = f === t ? marks.rings : marks.arrows, k = f === t ? f : f + '-' + t;
+    if (m.get(k) === col) m.delete(k); else m.set(k, col);
+    renderPieces();
+  });
   board.addEventListener('pointerdown', e => {
     if (e.button > 0 || !$('bannerOv').hidden || !$('promoOv').hidden) return;
     audio();
+    clearMarks();
     const sq = sqAt(e.clientX, e.clientY);
-    if (sq >= 0 && editPiece && admin && mode === 'bot' && !review) return editSquare(sq);
+    if (sq >= 0 && editPiece && admin && !review && !finished && (mode === 'bot' || mode === 'local' || liveRoom())) return editSquare(sq);
     const rt = review && review.retry;
     if (rt) {
       if (selected >= 0 && selected !== sq && retryMove(selected, sq)) return;
@@ -1582,7 +1611,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   }
   board.addEventListener('pointerup', endDrag);
   board.addEventListener('pointercancel', endDrag);
-  board.addEventListener('contextmenu', e => { if (premove) { e.preventDefault(); premove = null; renderSquares(); } });
+  board.addEventListener('contextmenu', e => e.preventDefault());
 
   /* ---------- results and rating ---------- */
   /* Glicko-style rating, like the big chess sites: each player has a rating and an uncertainty (rd).
@@ -3408,7 +3437,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     b[sq] = q;
     const st = Object.assign({}, game.s, { b, castle: 0, ep: -1, half: 0 });
     if (E.inCheck(Object.assign({}, st, { turn: st.turn === 'w' ? 'b' : 'w' })) || !E.legal(st).length) return toast('That would break the position.');
-    game = new E.Game(E.toFen(st)); lastMove = null; selected = -1; sfx.move(); render();
+    game = new E.Game(E.toFen(st)); lastMove = null; selected = -1; premove = null; sfx.move();
+    if (liveRoom()) { og.unrated = true; og.data.moves = []; rtcSend(og, { t: 'setpos', fen: E.toFen(game.s) }); }
+    render();
   }
   $('adSwap').onclick = () => { if (mode !== 'bot' || finished) return toast('Swap sides works in a computer game.'); clearTimeout(botTimer); thinking = false; premove = null; myColor = myColor === 'w' ? 'b' : 'w'; flipped = myColor === 'b'; $('adminModal').hidden = true; show('game'); if (game.s.turn !== myColor) botTurn(); };
   $('adBoss').onclick = () => { $('adminModal').hidden = true; setMode('bot'); if (mode !== 'bot') return; coachGame = false; bossGame = true; newGame(); show('game'); sfx.start(); toast('Good luck. You will need it.'); };
