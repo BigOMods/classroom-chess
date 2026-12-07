@@ -343,6 +343,8 @@ body.ps-forest .piece.w { color: #f3f7e4; -webkit-text-stroke-color: #3f6b2b } b
 .con { background: #0c1116; color: #a8f0c6; border-radius: 12px; padding: 12px; font: 13.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 210px; overflow-y: auto; white-space: pre-wrap } .con .err { color: #ff8f8f } .con .me { color: #ffd45e }
 .conin { font-family: ui-monospace, Menlo, Consolas, monospace }
 .board.spin { animation: bspin 1.2s ease-in-out } @keyframes bspin { to { transform: rotate(360deg) } } .board.quake { animation: bquake .5s linear 2 } @keyframes bquake { 25% { transform: translate(6px,-4px) } 50% { transform: translate(-6px,5px) } 75% { transform: translate(4px,5px) } }
+.board.rainbow .piece { animation: prain 1.6s linear infinite } @keyframes prain { 0%, 100% { color: #ff5a5a } 25% { color: #ffd84d } 50% { color: #55e07a } 75% { color: #5aa8ff } }
+.board.giant .piece { scale: 1.35 } .board.tiny .piece { scale: .6 }
 .board.disco .squares:first-child { animation: bdisco 2s linear infinite } @keyframes bdisco { to { filter: hue-rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { .board.spin, .board.quake, .board.disco .squares:first-child { animation: none } }
 /* admin */
@@ -611,9 +613,12 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
       </div>
       <div class="admin" data-pane="game">
         <div class="row"><button class="btn primary" id="adBoss">Fight Stockfish</button><button class="btn" id="adSwap">Swap sides</button><button class="btn" id="adUndo">Take back</button><button class="btn" id="adWin">Instant win</button></div>
+        <b>Chaos</b>
+        <div class="row"><button class="btn" data-cmd="again">Extra turn</button><button class="btn" data-cmd="shuffle">Shuffle enemy</button><button class="btn" data-cmd="rain queen 4">Queen rain</button><button class="btn" data-cmd="downgrade">Downgrade enemy</button><button class="btn" data-cmd="guards">Bodyguards</button><button class="btn" data-cmd="drain 10">Drain their clock</button><button class="btn" data-cmd="rainbow">Rainbow pieces</button><button class="btn" data-cmd="giant">Giant pieces</button></div>
+        <p class="note">These work in every game. Against a classmate they change both screens, and that game stops counting for rating.</p>
         <b>Board editor</b>
         <div class="palette" id="adPalette"></div>
-        <p class="note">Pick a piece, close this window, then click squares in any game, including against classmates (both boards change, and that game stops counting for rating). Pick it again to stop. Kings cannot be moved or removed.</p>
+        <p class="note">Pick a piece (or ⇄ to steal enemy pieces), close this window, then click squares in any game, including against classmates (both boards change, and that game stops counting for rating). Pick it again to stop. Kings cannot be moved or removed.</p>
         <b>Positions</b>
         <div class="row"><input class="inp" id="adFen" autocomplete="off" spellcheck="false" placeholder="Paste a FEN position" aria-label="Position in FEN"><button class="btn" id="adFenGo">Play it</button><button class="btn" id="adCopy">Copy this game</button></div>
         <textarea class="inp" id="adPgn" rows="4" readonly hidden aria-label="Game moves in PGN"></textarea>
@@ -1293,7 +1298,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       const sq = toSq(i), el = sqEls[i];
       let cls = 'sq' + (((i >> 3) + (i & 7)) % 2 ? ' dark' : '');
       if (prefs.hiLast !== false && lastMove && (lastMove.from === sq || lastMove.to === sq)) cls += ' hi';
-      if (premove && (premove.from === sq || premove.to === sq)) cls += ' pre';
+      if (premove && premove.some(q => q.from === sq || q.to === sq)) cls += ' pre';
       if (sq === selected) cls += ' sel';
       if (sq === kingInCheck) cls += ' chk';
       const t = targets.find(m => m.to === sq);
@@ -1308,8 +1313,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   const pos = sq => { const i = toSq(sq); return 'translate(' + (i & 7) * 100 + '%,' + (i >> 3) * 100 + '%)'; };
   function renderPieces(anim) {
     piecesEl.textContent = '';
+    const shown = premove && !review ? preState().b : view().b;
     for (let sq = 0; sq < 64; sq++) {
-      const p = view().b[sq];
+      const p = shown[sq];
       if (!p) continue;
       const el = document.createElement('div');
       el.className = 'piece ' + E.colorOf(p);
@@ -1466,9 +1472,22 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     return prefs.premove !== false && !review && !finished && $('promoOv').hidden && game.s.turn !== myColor &&
       (mode === 'bot' || (mode === 'online' && !!og && !!og.data && og.data.status === 'active'));
   }
+  /* premoves queue up, like on chess.com: the board shows where your pieces will be after each one,
+     and the next premove is planned from there. Right-click or click an empty square to cancel them all. */
+  function preState() {
+    const b = game.s.b.slice();
+    (premove || []).forEach(({ from, to }) => {
+      const q = b[from]; if (!q) return;
+      const t = q.toLowerCase(), back = myColor === 'w' ? 0 : 7;
+      if (t === 'k' && Math.abs(to - from) === 2) { const r = to > from ? from + 3 : from - 4, rt = to > from ? to - 1 : to + 1; b[rt] = b[r]; b[r] = ''; }
+      b[to] = t === 'p' && (to >> 3) === back ? (myColor === 'w' ? 'Q' : 'q') : q; b[from] = '';
+    });
+    const kingMoved = (premove || []).some(q => game.s.b[q.from] && game.s.b[q.from].toLowerCase() === 'k' && E.colorOf(game.s.b[q.from]) === myColor);
+    return Object.assign({}, game.s, { b, turn: myColor, ep: -1, castle: kingMoved ? 0 : game.s.castle });
+  }
   /* where a piece could go if it were my turn, counting squares my own pieces stand on (to take back) */
   function preTargets(from) {
-    const st = Object.assign({}, game.s, { turn: myColor, ep: -1 }), out = E.legal(st).filter(m => m.from === from);
+    const st = preState(), out = E.legal(st).filter(m => m.from === from);
     st.b.forEach((q, sq) => {
       if (!q || sq === from || E.colorOf(q) !== myColor || q.toLowerCase() === 'k') return;
       const b = st.b.slice(); b[sq] = myColor === 'w' ? 'p' : 'P';
@@ -1477,17 +1496,18 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     return out;
   }
   function runPremove() {
-    const pm = premove; premove = null;
-    if (!pm) return;
+    if (!premove || !premove.length) { premove = null; return; }
+    const pm = premove.shift(); if (!premove.length) premove = null;
     if (!canMove() || game.s.turn !== myColor) return render();
     const opts = game.legalFrom(pm.from).filter(m => m.to === pm.to);
-    if (!opts.length) { toast('Your premove was not possible.'); return render(); }
+    if (!opts.length) { premove = null; toast('Your premove was not possible, so the rest were cancelled.'); return render(); }
     commit(opts.find(m => m.promo === 'q') || opts[0], true);
   }
   function tryMove(from, to, slide) {
     if (canPremove()) {
       if (!preTargets(from).some(m => m.to === to)) return false;
-      premove = { from, to }; selected = -1; render();
+      if ((premove || []).length >= 12) return false;
+      premove = (premove || []).concat({ from, to }); selected = -1; tone(0, 520, .05, .05); render();
       return true;
     }
     const opts = game.legalFrom(from).filter(m => m.to === to);
@@ -1560,7 +1580,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     marks.arrows.forEach((col, k) => { const [f, t] = k.split('-').map(Number); piecesEl.appendChild(arrowSvg(f, t, col)); });
   }
   board.addEventListener('pointerdown', e => {
-    if (e.button === 2) { marks.from = sqAt(e.clientX, e.clientY); if (premove) { premove = null; renderSquares(); } return; }
+    if (e.button === 2) { marks.from = sqAt(e.clientX, e.clientY); if (premove) { premove = null; marks.from = -1; renderPieces(); renderSquares(); } return; }
   }, true);
   board.addEventListener('pointerup', e => {
     if (e.button !== 2 || marks.from < 0) return;
@@ -1584,9 +1604,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     }
     const pre = canPremove();
     if (sq < 0 || !(canMove() || pre)) return;
-    if (pre && premove && selected < 0) { premove = null; renderSquares(); }
     if (selected >= 0 && selected !== sq && tryMove(selected, sq, true)) return;
-    const p = game.s.b[sq];
+    const p = pre ? preState().b[sq] : game.s.b[sq];
+    if (pre && premove && selected < 0 && !(p && E.colorOf(p) === myColor)) { premove = null; renderPieces(); renderSquares(); return; }
     if (p && E.colorOf(p) === (pre ? myColor : game.s.turn)) {
       selected = sq; renderSquares();
       const el = piecesEl.querySelector('[data-sq="' + sq + '"]');
@@ -2357,7 +2377,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     catch (e) { toast('Could not copy. The code is ' + code + '.'); }
   };
   let toastTimer = 0;
-  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); }
+  function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 3200); }
 
   /* ---------- game review ---------- */
   const CLS = {
@@ -2423,8 +2443,8 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
         if (l === 'uciok') { w.postMessage('setoption name Hash value 32'); w.postMessage('isready'); }
         else if (l === 'readyok') { clearTimeout(t); res(box); }
         else if (l.startsWith('info ') && !/(upper|lower)bound/.test(l)) {
-          const m = /\bdepth (\d+).*\bscore (cp|mate) (-?\d+).*\bpv (\S+)/.exec(l), k = /multipv (\d+)/.exec(l);
-          if (m) box.lines[k ? +k[1] : 1] = { u: m[4], score: m[2] === 'cp' ? +m[3] : (+m[3] > 0 ? 100000 - m[3] : -100000 - m[3]), depth: +m[1] };
+          const m = /\bdepth (\d+).*\bscore (cp|mate) (-?\d+).*\bpv (.+)$/.exec(l), k = /multipv (\d+)/.exec(l);
+          if (m) box.lines[k ? +k[1] : 1] = { u: m[4].split(' ')[0], pv: m[4].trim().split(/\s+/).slice(0, 10), score: m[2] === 'cp' ? +m[3] : (+m[3] > 0 ? 100000 - m[3] : -100000 - m[3]), depth: +m[1] };
         } else if (l.startsWith('bestmove') && box.done) { const f = box.done; box.done = null; f(Object.keys(box.lines).sort().map(k => box.lines[k])); }
       };
       w.postMessage('uci');
@@ -2462,7 +2482,16 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   }
   /* A brilliant move: a sacrifice that is as good as the best move (within 3%), leaves you at least close to level,
      and you were not already completely winning without it. */
-  const brilliantOk = (st, m, wBest, wPlayed, w2) => wBest - wPlayed < 3 && wPlayed >= 40 && w2 < 97 && E.legal(st).length > 1 && sacrifice(st, m);
+  /* Brilliant (sPlayed/sAlt are Stockfish scores, when known):
+     1. it finds a forced checkmate (mate in 2 or more) that no other move has, or
+     2. it gives up material, is about as good as the best move, and the sacrifice pays off:
+        you end up better, or it is clearly better than anything else (like a sacrifice that saves the game). */
+  const mateScore = v => v != null && v >= 90000;
+  function brilliantOk(st, m, wBest, wPlayed, w2, sPlayed, sAlt) {
+    if (E.legal(st).length < 2 || wBest - wPlayed >= 5) return false;
+    if (mateScore(sPlayed) && sPlayed <= 99998 && !mateScore(sAlt)) return true;
+    return wPlayed >= 35 && w2 < 98 && sacrifice(st, m) && (wPlayed >= 50 || wPlayed - w2 >= 8);
+  }
   const wide = () => matchMedia('(min-width: 1000px)').matches;
   let placed = '';
   function placeReview() {
@@ -2505,7 +2534,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       const prev = me.plies[i - 1], retake = i > 0 && g.moves[i - 1].move.captured && g.moves[i - 1].move.to === rec.move.to;
       let cls = same || mated ? 'best' : drop < 2 ? 'excellent' : drop < 5 ? 'good' : drop < 10 ? 'inaccuracy' : drop < 20 ? 'mistake' : 'blunder';
       if (i < bookTo && drop < 8) cls = 'book';
-      else if (brilliantOk(st, rec.move, wb, mated ? 100 : wp, same ? w2 : wb)) cls = 'brilliant';
+      else if (brilliantOk(st, rec.move, wb, mated ? 100 : wp, same ? w2 : wb, same ? a[0].score : null, same ? (a[1] ? a[1].score : null) : a[0].score)) cls = 'brilliant';
       else if (same && legal.length > 1 && a[1] && wb - w2 >= 15 && !retake && wb > 35) cls = 'great';
       else if (drop >= 10 && prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && wp >= 42) cls = 'miss';
       me.plies.push({ cls, color: st.turn, best: bestM, bestSan: E.san(st, bestM), mate: a[0].score >= 90000, drop,
@@ -3116,6 +3145,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     else if (msg.t === 'setpos' && d.status === 'active' && typeof msg.fen === 'string' && msg.fen.length < 100) {
       try { const g = new E.Game(msg.fen); if (!g.legal().length) throw 0; game = g; og.unrated = true; og.data.moves = []; lastMove = null; selected = -1; premove = null; sfx.promote(); toast(names.opp + ' used admin powers on the board. This game no longer counts for rating.'); render(); } catch (e) {}
     }
+    else if (msg.t === 'clk' && d.status === 'active' && clock && (msg.side === 'w' || msg.side === 'b') && typeof msg.ms === 'number') { settleClock(); clock[msg.side] = Math.max(0, Math.min(msg.ms, 36000000)); og.unrated = true; paintClocks(); toast(names.opp + ' used admin powers on the clock. This game no longer counts for rating.'); }
     else if (msg.t === 'adminend' && d.status === 'active' && ['1-0', '0-1', '1/2-1/2'].includes(msg.result)) { og.unrated = true; roomFinish(msg.result, 'admin powers'); }
     else if (msg.t === 'brill' && (msg.c === 'w' || msg.c === 'b') && typeof msg.san === 'string') brillShow(num(msg.n, 0, 999, 0), msg.c === myColor ? 'You' : names.opp || 'Your opponent', msg.san.slice(0, 10), msg.to);
     else if (msg.t === 'say' && prefs.chat !== false && QC[msg.i]) showSay(myColor === 'w' ? 'b' : 'w', QC[msg.i]);
@@ -3425,7 +3455,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     [['adPieces', 'pieceStyle'], ['adPack', 'pack']].forEach(([id, k]) => $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === (prefs[k] || '')); b.onclick = () => { prefs[k] = b.dataset.v; store.set('cc-prefs', prefs); paintAdmin(); if (k === 'pack') sfx.capture(); }; }));
     const cu = Array.isArray(prefs.custom) ? prefs.custom : ['#f2e9ff', '#7e57c2']; $('adC1').value = cu[0]; $('adC2').value = cu[1];
     const pal = $('adPalette');
-    if (!pal.children.length) ['Q', 'R', 'B', 'N', 'P', 'q', 'r', 'b', 'n', 'p', 'x'].forEach(q => { const b = document.createElement('button'); b.dataset.p = q; b.textContent = q === 'x' ? '✕' : glyph(q); b.className = q === 'x' ? '' : E.colorOf(q); b.setAttribute('aria-label', q === 'x' ? 'Eraser' : (E.colorOf(q) === 'w' ? 'White ' : 'Black ') + PIECE[q.toLowerCase()]); b.onclick = () => { editPiece = editPiece === q ? '' : q; paintAdmin(); }; pal.append(b); });
+    if (!pal.children.length) ['Q', 'R', 'B', 'N', 'P', 'q', 'r', 'b', 'n', 'p', 'x', 's'].forEach(q => { const b = document.createElement('button'); b.dataset.p = q; b.textContent = q === 'x' ? '✕' : q === 's' ? '⇄' : glyph(q); b.className = q === 'x' || q === 's' ? '' : E.colorOf(q); b.setAttribute('aria-label', q === 'x' ? 'Eraser' : q === 's' ? 'Steal an enemy piece' : (E.colorOf(q) === 'w' ? 'White ' : 'Black ') + PIECE[q.toLowerCase()]); b.onclick = () => { editPiece = editPiece === q ? '' : q; paintAdmin(); }; pal.append(b); });
     pal.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === editPiece));
   }
   $('adCustom').onclick = () => { prefs.custom = [$('adC1').value, $('adC2').value]; prefs.boardTheme = 'custom'; store.set('cc-prefs', prefs); paintAdmin(); paintThemes(); };
@@ -3434,7 +3464,8 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     if (b[sq].toLowerCase() === 'k') return toast('Kings cannot be changed.');
     if (q.toLowerCase() === 'p' && (row === 0 || row === 7)) return toast('Pawns cannot go on the first or last row.');
     if (thinking) return toast('Wait for your turn.');
-    b[sq] = q;
+    if (editPiece === 's') { const me = mode === 'local' ? game.s.turn : myColor; if (!b[sq] || E.colorOf(b[sq]) === me) return toast('Click an enemy piece to steal it.'); b[sq] = me === 'w' ? b[sq].toUpperCase() : b[sq].toLowerCase(); }
+    else b[sq] = q;
     const st = Object.assign({}, game.s, { b, castle: 0, ep: -1, half: 0 });
     if (E.inCheck(Object.assign({}, st, { turn: st.turn === 'w' ? 'b' : 'w' })) || !E.legal(st).length) return toast('That would break the position.');
     game = new E.Game(E.toFen(st)); lastMove = null; selected = -1; premove = null; sfx.move();
@@ -3456,7 +3487,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   /* Brilliant moves. For everyone (unless switched off in Settings): Stockfish checks each position, and when
      anyone plays a brilliant move every screen in the game celebrates. Control room only: it also tells you
      when a brilliant move is on the board before you play it. */
-  const brill = { fen: '', job: 0, told: '', cache: new Map(), shown: '', tip: null };
+  const brill = { fen: '', job: 0, told: '', cache: new Map(), shown: '', tip: null, plan: null };
   const brillMode = () => !review && (mode === 'bot' || mode === 'local' || mode === 'online');
   const brillFxOn = () => prefs.brillFx !== false && brillMode();
   const brillTipOn = () => admin && prefs.adBrill && brillMode();
@@ -3466,7 +3497,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     a.forEach((line, i) => {
       const m = legal.find(x => E.uci(x) === line.u); if (!m) return;
       const others = a.filter((o, j) => j !== i), w2 = others.length ? winPct(others[0].score) : wb;
-      if (brilliantOk(st, m, wb, winPct(line.score), w2)) out.push(E.uci(m));
+      if (brilliantOk(st, m, wb, winPct(line.score), w2, line.score, others.length ? others[0].score : null)) out.push(E.uci(m));
     });
     return out;
   }
@@ -3475,11 +3506,32 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const fen = E.toFen(st);
     if (!brill.cache.has(fen)) {
       if (brill.cache.size > 300) brill.cache.clear();
-      brill.cache.set(fen, engineAsk(fen, 900, 3).then(a => ({ a, found: brillFind(st, a) })).catch(() => ({ a: null, found: [] })));
+      brill.cache.set(fen, engineAsk(fen, 1200, 3).then(a => ({ a, found: brillFind(st, a) })).catch(() => ({ a: null, found: [] })));
     }
     return brill.cache.get(fen);
   }
+  /* moves of a Stockfish line, written like Qg8+ Rxg8 Nf7# */
+  function pvSan(st, pv) {
+    const out = []; let s0 = st;
+    for (const u of pv) { const m = E.legal(s0).find(x => E.uci(x) === u); if (!m) break; out.push(E.san(s0, m)); s0 = m.next || E.make(s0, m); }
+    return out;
+  }
+  /* after you start a brilliant idea, keep pointing at your next move while the game follows Stockfish's line */
+  function brillFollow() {
+    const pl = brill.plan;
+    if (!pl || !brillTipOn() || finished) return;
+    const k = game.moves.length - pl.n, played = game.moves.slice(pl.n).map(m => m.uci);
+    if (k < 0 || played.some((u, i) => u !== pl.pv[i]) || k >= pl.pv.length) { brill.plan = null; return; }
+    if (k === 0 || k % 2 || pl.told === game.moves.length || (mode !== 'local' && game.s.turn !== myColor) || $('gameScreen').hidden) return;
+    const m = game.legal().find(x => E.uci(x) === pl.pv[k]); if (!m) { brill.plan = null; return; }
+    pl.told = game.moves.length; brill.told = E.toFen(game.s);
+    brill.tip = { fen: E.toFen(game.s), moves: [m] };
+    const rest = pvSan(game.s, pl.pv.slice(k));
+    toast('\u203C Keep going: play ' + rest[0] + (rest.length > 1 ? '. The rest of the idea: ' + rest.join(' ') : '.'), 6000);
+    tone(0, 988, .1, .07); render();
+  }
   function brillWatch() {
+    brillFollow();
     if (!(brillFxOn() || brillTipOn()) || finished || !game.legal().length) return;
     const fen = E.toFen(game.s);
     if (brill.fen === fen) return brillTell();
@@ -3490,14 +3542,16 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const fen = E.toFen(game.s), p = brill.cache.get(fen);
     if (!p || brill.told === fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
     if (mode !== 'local' && game.s.turn !== myColor) return;
-    p.then(({ found }) => {
+    p.then(({ a, found }) => {
       if (!found.length || brill.told === fen || E.toFen(game.s) !== fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
       brill.told = fen;
       const moves = found.map(u => game.legal().find(x => E.uci(x) === u)).filter(Boolean);
       if (!moves.length) return;
       brill.tip = { fen, moves };
-      const sans = moves.map(m => E.san(game.s, m));
-      toast('\u203C Brilliant move: play ' + (sans.length > 1 ? sans.slice(0, -1).join(', ') + ' or ' + sans[sans.length - 1] : sans[0]) + '. Follow the teal arrow.');
+      const line = (a || []).find(l => l.u === E.uci(moves[0])), pv = line && line.pv && line.pv.length ? line.pv.slice(0, 7) : [E.uci(moves[0])];
+      brill.plan = { pv, n: game.moves.length, told: game.moves.length };
+      const sans = moves.map(m => E.san(game.s, m)), idea = pvSan(game.s, pv);
+      toast('\u203C Brilliant move: play ' + (sans.length > 1 ? sans.slice(0, -1).join(', ') + ' or ' + sans[sans.length - 1] : sans[0]) + '. Follow the teal arrow.' + (idea.length > 1 ? ' The idea: ' + idea.join(' ') : ''), 7000);
       render();
       tone(0, 988, .12, .08); setTimeout(() => tone(0, 1319, .16, .08), 130);
       board.classList.remove('brillhint'); void board.offsetWidth; board.classList.add('brillhint');
@@ -3519,7 +3573,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
         if (deep[0].u === rec.uci) wp = winPct(deep[0].score);
         else if (!mate) { const b = await engineAsk(E.toFen(after), 2000, 1); if (!b || !b[0] || game !== g) return; wp = winPct(-b[0].score); }
         const top = winPct(deep[0].score), wb = Math.max(top, wp), alt = deep.find(x => x.u !== rec.uci), w2 = alt ? winPct(alt.score) : top;
-        if (!brilliantOk(before, rec.move, wb, wp, w2)) return;
+        if (!brilliantOk(before, rec.move, wb, wp, w2, deep[0].u === rec.uci ? deep[0].score : null, alt ? alt.score : null)) return;
       }
       const mine = before.turn === myColor;
       const who = mode === 'local' ? (before.turn === 'w' ? 'White' : 'Black') : mine ? 'You' : mode === 'bot' ? foe().name : names.opp || 'Your opponent';
@@ -3603,6 +3657,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   const kind = t => KIND[(t || '').replace(/s$/, '')] || (() => { throw 'Piece must be pawn, knight, bishop, rook or queen.'; })();
   const own = (q, c) => (c === 'w' ? q.toUpperCase() : q);
   const fx = (c, ms) => { board.classList.remove(c); board.getBoundingClientRect(); board.classList.add(c); if (ms) setTimeout(() => board.classList.remove(c), ms); };
+  const retry = f => { let last; for (let i = 0; i < 30; i++) { try { return f(); } catch (e) { last = e; if (e !== 'That would break the position.') throw e; } } throw last; };
   const tog = k => { prefs[k] = !prefs[k]; store.set('cc-prefs', prefs); hintCache = { key: '', m: null }; return prefs[k] ? 'On.' : 'Off.'; };
   const CMDS = {
     help: ['', 'Show every command', () => Object.entries(CMDS).map(([k, v]) => ('/' + k + ' ' + v[0]).padEnd(26) + v[1]).join('\n')],
@@ -3613,7 +3668,15 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     wipe: ['piece', "Delete the enemy's pieces", a => { const c = mine() === 'w' ? 'b' : 'w', q = own(kind(a[0]), c); setBoard(b => b.forEach((x, i) => { if (x === q) b[i] = ''; })); }],
     nuke: ['square', 'Blow up a 3x3 area', a => { const sq = sqOf(a[0]); setBoard(b => { for (let i = 0; i < 64; i++) if (Math.abs((i >> 3) - (sq >> 3)) < 2 && Math.abs((i & 7) - (sq & 7)) < 2 && b[i].toLowerCase() !== 'k') b[i] = ''; }); boom(sq); fx('quake', 1000); }],
     army: ['piece', 'Fill your back row', a => { const c = mine(), q = own(kind(a[0] || 'queen'), c), r = c === 'w' ? 56 : 0; setBoard(b => { for (let i = r; i < r + 8; i++) if (b[i].toLowerCase() !== 'k') b[i] = q; }); }],
-    again: ['', 'Make the enemy skip a turn', () => { solo(); if (!lastMove || game.moves.length < 2 || mode !== 'local') throw 'Use this in pass and play right after a move.'; setBoard(() => {}, game.s.turn === 'w' ? 'b' : 'w'); }],
+    again: ['', 'Take another turn (the enemy skips theirs)', () => { if (mode === 'bot' && thinking) { clearTimeout(botTimer); thinking = false; } if (mode !== 'local' && game.s.turn === mine()) throw 'It is already your turn.'; setBoard(() => {}, mode === 'local' ? (game.s.turn === 'w' ? 'b' : 'w') : mine()); return 'Your turn again.'; }],
+    steal: ['square', 'Turn an enemy piece into yours', a => { const sq = sqOf(a[0]); setBoard(b => { const q = b[sq]; if (!q || q.toLowerCase() === 'k' || E.colorOf(q) === mine()) throw 'Pick an enemy piece that is not the king.'; b[sq] = own(q.toLowerCase(), mine()); }); return 'Stolen.'; }],
+    clone: ['from to', 'Copy a piece to another square', a => { const f = sqOf(a[0]), t = sqOf(a[1]); setBoard(b => { if (!b[f] || b[f].toLowerCase() === 'k') throw 'Pick a piece that is not a king.'; if (b[t].toLowerCase() === 'k') throw 'A king is there.'; b[t] = b[f]; }); }],
+    downgrade: ['', "Turn the enemy's queens and rooks into knights", () => { const c = mine() === 'w' ? 'b' : 'w'; setBoard(b => b.forEach((x, i) => { if (x && E.colorOf(x) === c && 'qr'.includes(x.toLowerCase())) b[i] = own('n', c); })); return 'Downgraded.'; }],
+    shuffle: ['', "Throw the enemy's pieces to random squares", () => { const c = mine() === 'w' ? 'b' : 'w'; retry(() => setBoard(b => { const ps = []; b.forEach((x, i) => { if (x && E.colorOf(x) === c && !'kp'.includes(x.toLowerCase())) { ps.push(x); b[i] = ''; } }); const empty = []; b.forEach((x, i) => { if (!x) empty.push(i); }); ps.forEach(x => { b[empty.splice(Math.floor(Math.random() * empty.length), 1)[0]] = x; }); })); fx('spin', 1300); return 'Shuffled.'; }],
+    rain: ['piece count', 'Drop your pieces on random empty squares', a => { const q = own(kind(a[0] || 'queen'), mine()), n = Math.max(1, Math.min(16, +a[1] || 4)); retry(() => setBoard(b => { const empty = []; b.forEach((x, i) => { if (!x && !(q.toLowerCase() === 'p' && (i < 8 || i > 55))) empty.push(i); }); for (let k = 0; k < n && empty.length; k++) b[empty.splice(Math.floor(Math.random() * empty.length), 1)[0]] = q; })); fx('quake', 700); return 'It is raining ' + PIECE[q.toLowerCase()] + 's.'; }],
+    guards: ['', 'Surround your king with knights', () => { const c = mine(); setBoard(b => { const k = b.indexOf(own('k', c)); for (let i = 0; i < 64; i++) if (!b[i] && Math.abs((i >> 3) - (k >> 3)) < 2 && Math.abs((i & 7) - (k & 7)) < 2) b[i] = own('n', c); }); return 'Bodyguards in place.'; }],
+    drain: ['seconds', "Set the enemy's clock (default 10)", a => { if (!clock) throw 'This game has no clock.'; const n = a[0] ? +a[0] : 10; if (!(n > 0 && n <= 36000)) throw 'Give seconds, like /drain 10.'; const o = mine() === 'w' ? 'b' : 'w'; settleClock(); clock[o] = n * 1000; paintClocks(); if (liveRoom()) { og.unrated = true; rtcSend(og, { t: 'clk', side: o, ms: n * 1000 }); } return 'Their clock is now ' + n + ' seconds.'; }],
+    rainbow: ['', 'Rainbow pieces on or off', () => board.classList.toggle('rainbow') ? 'On.' : 'Off.'], giant: ['', 'Giant pieces on or off', () => { board.classList.remove('tiny'); return board.classList.toggle('giant') ? 'On.' : 'Off.'; }], tiny: ['', 'Tiny pieces on or off', () => { board.classList.remove('giant'); return board.classList.toggle('tiny') ? 'On.' : 'Off.'; }],
     undo: ['', 'Take back a move', () => { if (!takeBack()) throw 'Nothing to take back.'; }],
     win: ['', 'Win this game', () => { if (liveRoom()) return adminEnd(myColor === 'w' ? '1-0' : '0-1'); if (mode !== 'bot' || !inProgress()) throw 'Start a game first.'; finish(myColor === 'w' ? '1-0' : '0-1', 'admin powers'); }],
     lose: ['', 'Lose this game', () => { if (liveRoom()) return adminEnd(myColor === 'w' ? '0-1' : '1-0'); if (mode !== 'bot' || !inProgress()) throw 'Start a game first.'; finish(myColor === 'w' ? '0-1' : '1-0', 'admin powers'); }],
@@ -3626,7 +3689,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     bot: ['name', 'Play a bot, like /bot gus', a => { const i = BOTS.findIndex(b => b.name.toLowerCase().includes((a.join(' ') || '?').toLowerCase())); if (i < 0) throw 'No bot called that.'; setMode('bot'); if (mode !== 'bot') throw 'Finish your online game first.'; bossGame = coachGame = false; prefs.bot = i; store.set('cc-prefs', prefs); newGame(); show('game'); return 'Playing ' + BOTS[i].name + '.'; }],
     eval: ['', "Ask Stockfish who's ahead", async () => { const t = game.s.turn, r = await engineAsk(E.toFen(game.s), 800, 1); if (!r) throw 'The game is over.'; const v = t === 'w' ? r[0].score : -r[0].score; return (v >= 0 ? 'White +' : 'Black +') + evalText(v) + ', best move ' + r[0].u + ', depth ' + r[0].depth; }],
     best: ['', 'Best move on or off', () => tog('adArrow')], top3: ['', 'Top 3 moves on or off', () => tog('adTop3')], map: ['', 'Control map on or off', () => tog('adMap')], auto: ['', 'Autopilot on or off', () => tog('adAuto')], fast: ['', 'Fast bots on or off', () => tog('adFast')], crown: ['', 'Crown on or off', () => tog('adCrown')], boom: ['', 'Explosions on or off', () => tog('adBoom')],
-    time: ['seconds', 'Set your clock', a => { if (mode === 'online' || !clock) throw 'You need a computer or pass and play game with a clock.'; const n = +a[0]; if (!(n > 0 && n <= 36000)) throw 'Give seconds, like /time 300.'; settleClock(); clock[mine()] = n * 1000; paintClocks(); }],
+    time: ['seconds', 'Set your clock', a => { if (!clock) throw 'This game has no clock.'; const n = +a[0]; if (!(n > 0 && n <= 36000)) throw 'Give seconds, like /time 300.'; settleClock(); clock[mine()] = n * 1000; paintClocks(); if (liveRoom()) { og.unrated = true; rtcSend(og, { t: 'clk', side: mine(), ms: n * 1000 }); } }],
     elo: ['number', 'Set your rating', a => { const n = Math.round(+a[0]); if (!(n >= 100 && n <= 3000)) throw 'Pick 100 to 3000.'; profile.elo = n; saveProfile(); return 'Rating is ' + n + '.'; }],
     puzzlerating: ['number', 'Set your puzzle rating', a => { const n = Math.round(+a[0]); if (!(n >= 100 && n <= 3000)) throw 'Pick 100 to 3000.'; pz.rating = n; savePz(); return 'Puzzle rating is ' + n + '.'; }],
     name: ['name', 'Change your name', a => { const n = a.join(' ').trim().slice(0, 16); if (!n) throw 'Give a name.'; prefs.name = n; store.set('cc-prefs', prefs); paintName(); }],
@@ -3649,6 +3712,11 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   $('conIn').onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); conAt = Math.max(0, Math.min(conPast.length, conAt + (e.key === 'ArrowUp' ? -1 : 1))); $('conIn').value = conPast[conAt] || ''; } };
   document.addEventListener('keydown', e => { if (e.key === '/' && admin && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); adTab = 'con'; openAdmin(); $('conIn').value = '/'; $('conIn').focus(); } });
   conLog('Control room ready. Type /help to see every command.');
+  document.querySelectorAll('[data-cmd]').forEach(b => { b.onclick = async () => {
+    const [k, ...a] = b.dataset.cmd.split(' ');
+    try { const r = await CMDS[k][2](a); $('adminModal').hidden = true; show('game'); render(); paintAdmin(); toast(typeof r === 'string' ? r : 'Done.'); }
+    catch (e) { toast(typeof e === 'string' ? e : 'That did not work.'); }
+  }; });
   $('hpPeek').onclick = () => {
     if ((mode !== 'bot' && mode !== 'local') || !canMove()) return toast('Peek on your turn in a computer or pass and play game.');
     if (peeks <= 0) return toast('No peeks left this game.');
