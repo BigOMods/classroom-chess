@@ -278,6 +278,28 @@ select.inp { flex: 0 1 auto }
 @keyframes achin { from { transform: translate(-50%, -30px); opacity: 0 } } @media (prefers-reduced-motion: reduce) { .achpop { animation: none } }
 .bannerx { display: flex; flex-direction: column; gap: 6px; align-items: center } .bannerx .xp { font: 700 15px var(--display); color: #e0912e } .bannerx .lv { width: 220px; max-width: 100% } .bannerx .got { font-size: 13.5px; color: var(--muted) }
 .banner .big { font: 46px/1 "Segoe UI Symbol", "Apple Symbols", sans-serif; animation: pop .35s }
+
+/* level rewards */
+body.ps-frost .piece.w { color: #f2fbff; -webkit-text-stroke-color: #4f9cc9; filter: drop-shadow(0 0 .6cqw #bfe9ff) } body.ps-frost .piece.b { color: #1d4f78; -webkit-text-stroke-color: #bfe6ff; filter: drop-shadow(0 0 .6cqw #8fd3ff) }
+body.ps-lava .piece.w { color: #ffe3b8; -webkit-text-stroke-color: #d9480f; filter: drop-shadow(0 0 .8cqw #ff7a1a) } body.ps-lava .piece.b { color: #3a0d02; -webkit-text-stroke: .34cqw #ff6a1a; filter: drop-shadow(0 0 .9cqw #ff4400) }
+body.ps-galaxy .piece { animation: galx 6s linear infinite } body.ps-galaxy .piece.w { color: #f3e9ff; -webkit-text-stroke-color: #7b3fe4 } body.ps-galaxy .piece.b { color: #24104d; -webkit-text-stroke: .34cqw #c9a6ff }
+@keyframes galx { from { filter: drop-shadow(0 0 .9cqw #b98cff) hue-rotate(0deg) } to { filter: drop-shadow(0 0 .9cqw #b98cff) hue-rotate(360deg) } }
+.board.fr-wood { box-shadow: 0 0 0 9px #7a4c26, 0 0 0 11px #3d2410 }
+.board.fr-gold { box-shadow: 0 0 0 8px #d4a52c, 0 0 0 10px #7a5200, 0 0 22px 8px rgba(255, 200, 60, .45) }
+.board.fr-neon { box-shadow: 0 0 0 3px #00e1ff, 0 0 16px 5px #00e1ff, 0 0 34px 10px rgba(255, 63, 208, .7) }
+.board.fr-rainbow { animation: rbf 3s linear infinite }
+@keyframes rbf { 0%, 100% { box-shadow: 0 0 0 6px #ff4d6d, 0 0 22px 6px #ff4d6d } 25% { box-shadow: 0 0 0 6px #ffc94d, 0 0 22px 6px #ffc94d } 50% { box-shadow: 0 0 0 6px #4dff9a, 0 0 22px 6px #4dff9a } 75% { box-shadow: 0 0 0 6px #4d8bff, 0 0 22px 6px #b04dff } }
+.strip .ttl { flex: none; font: 700 10px/1 var(--display, sans-serif); text-transform: uppercase; letter-spacing: .06em; padding: 4px 7px; border-radius: 6px; color: #3b2200; background: linear-gradient(135deg, #f8d66b, #d98a1e); white-space: nowrap }
+.strip .ttl[data-t="rookie"] { background: #cfe8d8; color: #1d5a35 } .strip .ttl[data-t="tactician"] { background: #cfe0f5; color: #173f6e }
+.strip .ttl[data-t="knight"] { background: linear-gradient(135deg, #9aa5ad, #4a555d); color: #fff } .strip .ttl[data-t="gm"] { background: linear-gradient(135deg, #a06bff, #5a1fc4); color: #fff }
+.strip .ttl[data-t="legend"] { background: linear-gradient(90deg, #ff4d6d, #ffc94d, #4dff9a, #4d8bff, #b04dff); background-size: 300% 100%; animation: lgd 3s linear infinite; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5) }
+@keyframes lgd { to { background-position: 300% 0 } }
+.rwlist { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin }
+.rw { flex: none; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 6px; border-radius: 12px; background: var(--surface-2); text-align: center; border: 1px solid transparent }
+.rw .ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 20px/1 "Segoe UI Symbol", "Apple Symbols", sans-serif; background: linear-gradient(135deg, #f8d66b, #d98a1e); color: #3b2200 }
+.rw b { font-size: 12px; line-height: 1.2 } .rw small { font-size: 11px; color: var(--muted) }
+.rw.off { opacity: .5 } .rw.off .ic { background: var(--line); color: var(--muted) } .rw.next { border-color: #e0912e; opacity: 1 }
+.opts button.lock { opacity: .4; cursor: not-allowed }
 /* make it yours */
 .pav { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font: 19px/1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols2", sans-serif }
 .cust { display: flex; flex-direction: column; gap: 14px } .cust h4 { margin: 0 0 6px; font: 700 14px var(--display) }
@@ -438,6 +460,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
       <div class="stat"><small>Puzzle rating</small><b id="hsStreak">400</b></div>
     </div>
     <div class="card"><div class="row" style="justify-content:space-between"><h3>Trophies</h3><span class="note" id="troCount"></span></div><div class="lvl"><b id="hLvl">Level 1</b><i><u id="hLvlBar"></u></i><small class="note" id="hXp"></small></div><div class="trophies" id="troList"></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h3>Level rewards</h3><button class="btn" id="rwOpen">Equip rewards</button></div><p class="note" id="rwNext"></p><div class="rwlist" id="rwList"></div></div>
     <div class="card" id="homeHist" hidden><h3>Recent games</h3><div class="hist" id="histList"></div></div>
     <div class="card" id="homeLadder" hidden><h3>Class ladder</h3><div class="list" id="homeLadderList"></div></div>
     <h3 class="sec">Make it yours</h3>
@@ -1195,7 +1218,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   let admin = store.get('cc-admin', false) === true, amOwner = false, hintCache = { key: '', m: null };
   const ACCENTS = [['Teal', ''], ['Blue', '#3478d8'], ['Purple', '#8657dc'], ['Pink', '#d3467f'], ['Orange', '#c2621a'], ['Green', '#2f8a4c']];
   const AVC = ['#1b7279', '#3478d8', '#8657dc', '#d3467f', '#c2621a', '#2f8a4c', '#b03030', '#4a5560'];
-  const SETS = [['', 'Classic'], ['wood', 'Wood'], ['candy', 'Candy'], ['ocean', 'Ocean'], ['forest', 'Forest']];
+  const SETS = [['', 'Classic'], ['wood', 'Wood'], ['candy', 'Candy'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['frost', 'Frost', 4], ['ruby', 'Ruby', 9], ['lava', 'Lava', 15], ['gold', 'Gold', 20], ['neon', 'Neon', 25], ['galaxy', 'Galaxy', 30]];
   const cleanAv = a => ({ g: a && 'kqrbnp'.includes(a.g) && String(a.g).length === 1 ? a.g : 'p', c: a && AVC[a.c] ? +a.c : 7 });
   const myAv = () => cleanAv({ g: prefs.av, c: prefs.avc });
   const BOARD_THEMES = [
@@ -1207,6 +1230,11 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     { id: 'coral', name: 'Coral', light: '#f6e2d7', dark: '#c97a63' },
     { id: 'slate', name: 'Slate', light: '#dfe3e6', dark: '#6b7a86' },
     { id: 'cherry', name: 'Cherry', light: '#f3dfe0', dark: '#b5525e' },
+    { id: 'mint', name: 'Mint', light: '#e3f4ec', dark: '#4fa287', lv: 3 },
+    { id: 'sunset', name: 'Sunset', light: '#fde3c8', dark: '#e0705a', lv: 8 },
+    { id: 'midnight', name: 'Midnight', light: '#c7cfe6', dark: '#2c3a66', lv: 13 },
+    { id: 'toxic', name: 'Toxic', light: '#e7f8b6', dark: '#3f8f2a', lv: 18 },
+    { id: 'galaxy', name: 'Galaxy', light: '#d9c8f5', dark: '#3a1f6b', lv: 26 },
     { id: 'silver', name: 'Silver', light: '#f1f3f5', dark: '#9aa5ad', helper: true },
     { id: 'custom', name: 'My board', light: '#ffffff', dark: '#444444', admin: true },
     { id: 'gold', name: 'Gold', light: '#f7e7b4', dark: '#c79a2b', admin: true },
@@ -1280,6 +1308,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   function moveSound(rec) {
     const m = rec.move;
     if (m.captured && admin && prefs.adBoom) boom(m.to);
+    else if (m.captured && prefs.capFx && have('cap', prefs.capFx) && (mode === 'local' || E.colorOf(m.piece) === myColor)) capFx(m.to, prefs.capFx);
     if (rec.check) sfx.check(); else if (m.promo) sfx.promote();
     else if (m.flag === 'castleK' || m.flag === 'castleQ') sfx.castle();
     else if (m.captured) sfx.capture(); else sfx.move();
@@ -1390,6 +1419,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     [[$('stripTop'), top], [$('stripBot'), bottom]].forEach(([el, color]) => {
       const info = sideInfo(color), other = color === 'w' ? 'b' : 'w', cap = captured(other);
       el.querySelector('.dot').className = 'dot ' + color;
+      let tt = el.querySelector('.ttl'); if (!tt) { tt = document.createElement('span'); tt.className = 'ttl'; el.querySelector('.nm').after(tt); }
+      const tid = mode === 'local' || mode === 'puzzle' ? '' : color === myColor ? myTitle() : mode === 'online' ? oppTitle : '';
+      tt.hidden = !tid; tt.dataset.t = tid; tt.textContent = TITLES[tid] || '';
       el.querySelector('.nm').textContent = info.name; el.querySelector('.nm').classList.toggle('crown', admin && !!prefs.adCrown && mode !== 'local' && mode !== 'puzzle' && color === myColor);
       const pa = el.querySelector('.pav'), av = mode === 'bot' ? (color === myColor ? myAv() : coachGame ? { g: coach().glyph, col: coach().color } : { g: 'r', c: 7 }) : mode === 'online' && og && og.data && og.data[color] ? (color === myColor ? myAv() : oppAv) : null;
       pa.hidden = !av; if (av) { pa.textContent = glyph(av.g); pa.style.background = av.col || AVC[av.c]; }
@@ -1691,6 +1723,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       title = score === 1 ? 'You won by ' + reason + '.' : score === 0 ? 'You lost by ' + reason + '.' : 'Draw by ' + reason + '.';
       if (oppElo != null) delta = applyElo(oppElo, score);
       (score === 1 ? sfx.win : score === 0 ? sfx.lose : sfx.draw)();
+      if (score === 1) setTimeout(winFx, 300);
     }
     endInfo = { title, delta, from: delta === null ? null : profile.elo - delta };
     if (game.moves.length >= 2 && !histNames) {
@@ -1996,7 +2029,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   const saveProg = () => store.set('cc-prog', prog);
   function lvl(xp) { xp = xp == null ? prog.xp : xp; let n = 1, need = 100, left = xp; while (left >= need) { left -= need; n++; need = 100 + (n - 1) * 50; } return { n, left, need, pct: Math.round(left / need * 100) }; }
   function paintLevel() { const L = lvl(); $('lvlN').textContent = L.n; $('lvlBar').style.width = L.pct + '%'; }
-  function addXp(n) { const a = lvl().n; prog.xp += Math.max(0, Math.round(n)); saveProg(); const b = lvl().n; paintLevel(); if (b > a) { achPop('⬆', 'Level up', 'You are now level ' + b); return b; } return 0; }
+  function addXp(n) { const a = lvl().n; prog.xp += Math.max(0, Math.round(n)); saveProg(); const b = lvl().n; paintLevel(); if (b > a) { achPop('⬆', 'Level up', 'You are now level ' + b); rewardsUnlocked(a, b); renderRewards(); return b; } return 0; }
   let achQ = Promise.resolve();
   function achPop(ic, kicker, text) {
     achQ = achQ.then(() => new Promise(res => {
@@ -2032,10 +2065,67 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     if (n >= 10) unlock('pz10'); if (n >= 50) unlock('pz50'); if (pzl.clean && levelOf(pzl.p) === 'expert') unlock('expert');
   }
   function renderTrophies() {
+    renderRewards();
     const box = $('troList'); if (!box) return; box.textContent = '';
     const L = lvl(); $('hLvl').textContent = 'Level ' + L.n; $('hLvlBar').style.width = L.pct + '%'; $('hXp').textContent = L.left + ' / ' + L.need + ' XP';
     $('troCount').textContent = Object.keys(prog.ach).length + ' of ' + ACH.length;
     ACH.slice().sort((x, y) => !!prog.ach[y[0]] - !!prog.ach[x[0]]).forEach(a => { const d = document.createElement('div'), i = document.createElement('div'), t = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small'); d.className = 'tro' + (prog.ach[a[0]] ? '' : ' off'); i.className = 'ic'; i.textContent = a[3] + '︎'; b.textContent = a[1]; sm.textContent = a[2]; t.append(b, sm); d.append(i, t); box.append(d); });
+  }
+
+  /* ---------- level rewards ---------- */
+  const REWARDS = [
+    [2, 'title', 'rookie', 'Rookie'], [3, 'board', 'mint', 'Mint'], [4, 'pieces', 'frost', 'Frost'], [5, 'cap', 'sparkle', 'Sparkle'],
+    [6, 'title', 'tactician', 'Tactician'], [7, 'frame', 'wood', 'Wooden'], [8, 'board', 'sunset', 'Sunset'], [9, 'pieces', 'ruby', 'Ruby'],
+    [10, 'win', 'fireworks', 'Fireworks'], [12, 'cap', 'fire', 'Fire'], [13, 'board', 'midnight', 'Midnight'], [14, 'title', 'knight', 'Knight Rider'],
+    [15, 'pieces', 'lava', 'Lava'], [16, 'frame', 'gold', 'Gold'], [18, 'board', 'toxic', 'Toxic'], [19, 'cap', 'zap', 'Lightning'],
+    [20, 'pieces', 'gold', 'Gold'], [21, 'title', 'royal', 'Royalty'], [22, 'win', 'stars', 'Star shower'], [23, 'frame', 'neon', 'Neon'],
+    [25, 'pieces', 'neon', 'Neon'], [26, 'board', 'galaxy', 'Galaxy'], [28, 'title', 'gm', 'Grandmaster'], [30, 'pieces', 'galaxy', 'Galaxy'],
+    [30, 'frame', 'rainbow', 'Rainbow'], [30, 'title', 'legend', 'Legend']
+  ];
+  const RW_KIND = { title: [' title', '♕'], board: [' board', '▦'], pieces: [' pieces', '♞'], cap: [' captures', '✸'], frame: [' frame', '▢'], win: [' win effect', '★'] };
+  const rwName = r => r[3] + RW_KIND[r[1]][0];
+  const rwLv = (kind, id) => { const r = REWARDS.find(x => x[1] === kind && x[2] === id); return r ? r[0] : 0; };
+  function have(kind, id) { const n = rwLv(kind, id); return !!id && (!!n || kind === 'pieces') && (admin || lvl().n >= n); }
+  function setOk(id) { const s = SETS.find(x => x[0] === id); return !!s && (!s[2] || admin || lvl().n >= s[2]); }
+  const TITLES = Object.fromEntries(REWARDS.filter(r => r[1] === 'title').map(r => [r[2], r[3]]));
+  let oppTitle = '';
+  const myTitle = () => (prefs.title && have('title', prefs.title)) ? prefs.title : '';
+  function rewardsUnlocked(a, b) { REWARDS.filter(r => r[0] > a && r[0] <= b).forEach(r => achPop(RW_KIND[r[1]][1], 'New reward', rwName(r))); }
+  function renderRewards() {
+    const box = $('rwList'); if (!box) return; box.textContent = '';
+    const n = lvl().n, next = REWARDS.find(r => r[0] > n), got = REWARDS.filter(r => r[0] <= n).length;
+    $('rwNext').textContent = next ? 'Unlocked ' + got + ' of ' + REWARDS.length + '. Next: ' + rwName(next) + ' at level ' + next[0] + '.' : 'You unlocked every reward. Legend!';
+    REWARDS.forEach(r => {
+      const d = document.createElement('div'), i = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small');
+      d.className = 'rw' + (r[0] > n ? ' off' : '') + (r === next ? ' next' : ''); i.className = 'ic'; i.textContent = RW_KIND[r[1]][1] + '︎';
+      b.textContent = rwName(r); sm.textContent = r[0] > n ? 'Level ' + r[0] : 'Unlocked'; d.append(i, b, sm); box.append(d);
+    });
+    const nx = box.querySelector('.next'); if (nx) box.scrollLeft = Math.max(0, nx.offsetLeft - box.offsetLeft - 120);
+  }
+  function capFx(sq, k) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = board.getBoundingClientRect(), i = toSq(sq), u = r.width / 8, x = ((i & 7) + .5) * u, y = ((i >> 3) + .5) * u;
+    const part = (css, kf, ms) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;z-index:6;pointer-events:none;left:' + x + 'px;top:' + y + 'px;' + css; board.append(e); e.animate(kf, { duration: ms, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => e.remove(); return e; };
+    if (k === 'sparkle') for (let n = 0; n < 14; n++) { const a = Math.random() * 6.28, d = u * (.3 + Math.random() * .7); part('font:' + (10 + Math.random() * 12) + 'px sans-serif;color:' + ['#fff', '#9ff3ff', '#ffe98a', '#ffc4f2'][n % 4] + ';text-shadow:0 0 6px #fff', [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + Math.cos(a) * d + 'px),calc(-50% + ' + Math.sin(a) * d + 'px)) scale(1.1) rotate(180deg)', opacity: 0 }], 650 + Math.random() * 300).textContent = '✦'; }
+    if (k === 'fire') for (let n = 0; n < 22; n++) { const dx = (Math.random() - .5) * u * .8, s = 6 + Math.random() * 10; part('width:' + s + 'px;height:' + s + 'px;border-radius:50% 50% 50% 0;background:' + ['#fff3a0', '#ffb02e', '#ff5a1f', '#d61f1f'][n % 4] + ';box-shadow:0 0 8px #ff7a1a', [{ transform: 'translate(' + dx * .3 + 'px,' + u * .25 + 'px) rotate(-45deg) scale(1.2)', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + (-u * (.6 + Math.random() * .7)) + 'px) rotate(-45deg) scale(.2)', opacity: 0 }], 600 + Math.random() * 400); }
+    if (k === 'zap') {
+      part('font:' + u * .9 + 'px sans-serif;color:#ffe94d;text-shadow:0 0 12px #fff,0 0 24px #ffd000', [{ transform: 'translate(-50%,-120%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-55%) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], 600).textContent = '⚡';
+      part('width:' + u + 'px;height:' + u + 'px;margin:' + (-u / 2) + 'px 0 0 ' + (-u / 2) + 'px;border-radius:50%;border:3px solid #fff7a0;box-shadow:0 0 18px #ffd000', [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], 550);
+    }
+  }
+  function starShower() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let n = 0; n < 45; n++) {
+      const e = document.createElement('div'), x = Math.random() * 100, s = 14 + Math.random() * 22;
+      e.textContent = '★'; e.style.cssText = 'position:fixed;z-index:80;pointer-events:none;top:-40px;left:' + x + 'vw;font-size:' + s + 'px;color:' + ['#ffd94d', '#fff3b0', '#ffb84d', '#ffffff'][n % 4] + ';text-shadow:0 0 10px #ffd000';
+      document.body.append(e);
+      e.animate([{ transform: 'translateY(0) rotate(0)', opacity: 1 }, { transform: 'translateY(110vh) rotate(' + (Math.random() * 720 - 360) + 'deg)', opacity: .7 }], { duration: 1800 + Math.random() * 1600, delay: Math.random() * 900, easing: 'ease-in', fill: 'backwards' }).onfinish = () => e.remove();
+    }
+  }
+  function winFx() {
+    const w = prefs.winFx; if (!w || !have('win', w)) return;
+    if (w === 'fireworks') { confetti(); setTimeout(confetti, 450); setTimeout(confetti, 900); setTimeout(confetti, 1400); }
+    if (w === 'stars') starShower();
   }
   /* ---------- bots that talk ---------- */
   const BANTER = {
@@ -3093,7 +3183,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const code = $('roomCode').value.replace(/[^a-z]/gi, '').toUpperCase();
     if (code.length !== 5) return roomErr('Type the five-letter room code first.');
     const mine = startRoom(code, false); mine.connecting = true; render();
-    const hello = () => { if (og === mine && mine.data.status === 'open') relayPost(mine, { t: 'hello', av: myAv(), elo: profile.elo, rd: profile.rd, name: myRoomName() }).catch(() => {}); };
+    const hello = () => { if (og === mine && mine.data.status === 'open') relayPost(mine, { t: 'hello', ttl: myTitle(), av: myAv(), elo: profile.elo, rd: profile.rd, name: myRoomName() }).catch(() => {}); };
     mine.onReady = () => { [1500, 4500, 8000].forEach(ms => setTimeout(hello, ms)); };
     relayListen(mine);
     setTimeout(() => {
@@ -3122,7 +3212,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   $('rematchBtn').onclick = () => { if (!og || !og.p2p || og.oppLeft || og.wantMe) return; og.wantMe = true; $('bannerOv').hidden = true; rtcSend(og, { t: 'rematch', elo: profile.elo, rd: profile.rd }); if (og.wantOpp) rematch(og); else render(); };
   function setOpp(color, msg) {
     og.data[color] = 'opp'; og.data[color + 'Elo'] = num(msg.elo, 100, 4000, 300); og.data[color + 'Rd'] = num(msg.rd, 50, 350, 200);
-    names.opp = String(msg.name || 'Classmate').slice(0, 16); oppAv = cleanAv(msg.av);
+    names.opp = String(msg.name || 'Classmate').slice(0, 16); oppAv = cleanAv(msg.av); oppTitle = TITLES[msg.ttl] ? msg.ttl : '';
   }
   function roomMsg(msg, room) {
     const d = room.data;
@@ -3132,7 +3222,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
       room.opp = msg.from;
       setOpp(room.hostColor === 'w' ? 'b' : 'w', msg);
       d[room.hostColor + 'Elo'] = profile.elo; d.status = 'active'; room.tc = prefs.clock; startClock(room.tc);
-      relayPost(room, room.startMsg = { t: 'start', av: myAv(), to: msg.from, tc: prefs.clock || 'none', hostColor: room.hostColor, elo: profile.elo, rd: profile.rd, name: myRoomName() })
+      relayPost(room, room.startMsg = { t: 'start', ttl: myTitle(), av: myAv(), to: msg.from, tc: prefs.clock || 'none', hostColor: room.hostColor, elo: profile.elo, rd: profile.rd, name: myRoomName() })
         .then(() => hostOffer(room)).catch(() => toast('Could not start the game. Check your connection.'));
       sfx.start(); render();
     } else if (msg.t === 'start' && !room.host && msg.to === room.me && d.status === 'open' && (msg.hostColor === 'w' || msg.hostColor === 'b')) {
@@ -3350,11 +3440,12 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     svg.append(line, head);
     return svg;
   }
-  function themeOk(t) { return (!t.admin || admin) && (!t.helper || admin || helper); }
+  function themeOk(t) { return (!t.admin || admin) && (!t.helper || admin || helper) && (!t.lv || admin || lvl().n >= t.lv); }
   function curTheme() { const t = BOARD_THEMES.find(x => x.id === prefs.boardTheme); return t && themeOk(t) ? t : BOARD_THEMES[0]; }
   function applyTheme() {
     const cu = BOARD_THEMES.find(x => x.id === 'custom'); if (Array.isArray(prefs.custom)) { cu.light = prefs.custom[0]; cu.dark = prefs.custom[1]; }
-    const ps = (admin && prefs.pieceStyle) || prefs.pieceSet; document.body.className = ps ? 'ps-' + ps : '';
+    const ps = (admin && prefs.pieceStyle) || (setOk(prefs.pieceSet) ? prefs.pieceSet : ''); document.body.className = ps ? 'ps-' + ps : '';
+    ['wood', 'gold', 'neon', 'rainbow'].forEach(f => board.classList.toggle('fr-' + f, prefs.frame === f && have('frame', f)));
     const ac = ACCENTS[prefs.accent] || ACCENTS[0];
     ['--accent', '--accent-ink'].forEach((k, i) => { if (ac[1]) document.documentElement.style.setProperty(k, i ? '#fff' : ac[1]); else document.documentElement.style.removeProperty(k); });
     const t = curTheme(), st = document.documentElement.style;
@@ -4003,6 +4094,11 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     list.forEach(v => { const b = document.createElement('button'); b.type = 'button'; paint(b, v); b.setAttribute('aria-pressed', v[0] === cur()); b.onclick = () => { pick(v[0]); store.set('cc-prefs', prefs); unlock('style'); applyTheme(); paintThemes(); r.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', list[i][0] === cur())); if (w.after2) w.after2(); render(); }; r.append(b); });
     w.append(h, r); return w;
   }
+  function lockBtn(b, lv) { b.disabled = true; b.classList.add('lock'); b.title = 'Unlocks at level ' + lv; if (b.textContent) b.textContent += ' \u00B7 Lv ' + lv; else b.setAttribute('aria-label', (b.getAttribute('aria-label') || '') + ', unlocks at level ' + lv); }
+  function rwRow(title, kind, none) {
+    const pk = { frame: 'frame', cap: 'capFx', win: 'winFx', title: 'title' }[kind];
+    return optRow(title, [['', none]].concat(REWARDS.filter(r => r[1] === kind).map(r => [r[2], r[3], r[0]])), () => have(kind, prefs[pk]) ? prefs[pk] : '', (b, v) => { b.textContent = v[1]; if (v[0] && !have(kind, v[0])) lockBtn(b, v[2]); }, v => { prefs[pk] = v; if (kind === 'win' && v) winFx(); });
+  }
   const PN = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
   function buildMe(box) {
     const top = document.createElement('div'), pa = document.createElement('div'), nm = document.createElement('b'); top.className = 'lookrow'; pa.className = 'pav'; top.append(pa, nm);
@@ -4010,6 +4106,7 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const rows = [optRow('Your icon', Object.keys(PN).map(k => [k]), () => prefs.av, (b, v) => { b.textContent = glyph(v[0]); b.className = 'gl'; b.setAttribute('aria-label', PN[v[0]]); }, v => { prefs.av = v; }),
       optRow('Icon colour', AVC.map((c, i) => [i]), () => prefs.avc, (b, v) => { b.className = 'sw1'; b.style.background = AVC[v[0]]; b.setAttribute('aria-label', 'Icon colour ' + (v[0] + 1)); }, v => { prefs.avc = v; }),
       optRow('Site colour', ACCENTS.map((a, i) => [i]), () => prefs.accent, (b, v) => { b.textContent = ACCENTS[v[0]][0]; b.style.borderLeft = '14px solid ' + (ACCENTS[v[0]][1] || '#1b7279'); }, v => { prefs.accent = v; })];
+    rows.push(rwRow('Title by your name', 'title', 'None'));
     rows.forEach(r => { r.after2 = up; }); box.append(top, ...rows);
   }
   function buildBoard(box) {
@@ -4017,12 +4114,14 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'sq' + (((i >> 2) + (i & 3)) % 2 ? ' dark' : ''); g.append(d); }
     pv.append(g); ['r', 'n', 'q', 'k', 'p', 'p', '', 'p', '', 'P', 'P', '', 'Q', 'K', 'B', 'R'].forEach((q, i) => { if (!q) return; const e = document.createElement('div'); e.className = 'piece ' + E.colorOf(q); e.textContent = glyph(q); e.style.transform = 'translate(' + (i & 3) * 100 + '%,' + (i >> 2) * 100 + '%)'; pv.append(e); });
     const right = document.createElement('div'), row = document.createElement('div'); right.className = 'cust'; right.style.flex = '1 1 220px'; row.className = 'lookrow';
-    right.append(optRow('Board', BOARD_THEMES.filter(themeOk).map(t => [t.id, t]), () => curTheme().id, (b, v) => { b.style.cssText = 'min-width:44px;padding:0;background:linear-gradient(135deg,' + v[1].light + ' 50%,' + v[1].dark + ' 50%)'; b.setAttribute('aria-label', v[1].name + ' board'); b.title = v[1].name; }, v => { prefs.boardTheme = v; }),
-      optRow('Pieces', SETS, () => prefs.pieceSet || '', (b, v) => { b.textContent = v[1]; }, v => { prefs.pieceSet = v; }),
+    right.append(optRow('Board', BOARD_THEMES.filter(t => (!t.admin || admin) && (!t.helper || admin || helper)).map(t => [t.id, t]), () => curTheme().id, (b, v) => { b.style.cssText = 'min-width:44px;padding:0;background:linear-gradient(135deg,' + v[1].light + ' 50%,' + v[1].dark + ' 50%)'; b.setAttribute('aria-label', v[1].name + ' board'); b.title = v[1].name; if (!themeOk(v[1])) lockBtn(b, v[1].lv); }, v => { prefs.boardTheme = v; }),
+      optRow('Pieces', SETS, () => setOk(prefs.pieceSet) ? prefs.pieceSet || '' : '', (b, v) => { b.textContent = v[1]; if (!setOk(v[0])) lockBtn(b, v[2]); }, v => { prefs.pieceSet = v; }),
+      rwRow('Board frame', 'frame', 'None'), rwRow('Capture effect', 'cap', 'None'), rwRow('Win effect', 'win', 'Normal'),
       optRow('Page', [['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']], () => prefs.uiTheme, (b, v) => { b.textContent = v[1]; }, v => { prefs.uiTheme = v; applySettings(); }));
     row.append(pv, right); box.append(row);
   }
   $('custBtn').onclick = $('setCust').onclick = () => { $('setModal').hidden = true; $('custBody').textContent = ''; buildMe($('custBody')); buildBoard($('custBody')); $('custModal').hidden = false; };
+  $('rwOpen').onclick = () => $('custBtn').onclick();
   $('custDone').onclick = () => { $('custModal').hidden = true; renderHome(); };
   $('custModal').onclick = e => { if (e.target === $('custModal')) $('custDone').onclick(); };
   /* one-time welcome */
