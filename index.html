@@ -279,6 +279,19 @@ select.inp { flex: 0 1 auto }
 .bannerx { display: flex; flex-direction: column; gap: 6px; align-items: center } .bannerx .xp { font: 700 15px var(--display); color: #e0912e } .bannerx .lv { width: 220px; max-width: 100% } .bannerx .got { font-size: 13.5px; color: var(--muted) }
 .banner .big { font: 46px/1 "Segoe UI Symbol", "Apple Symbols", sans-serif; animation: pop .35s }
 
+
+/* end-of-game move highlights */
+.hl { width: 100%; display: flex; flex-direction: column; gap: 7px; align-items: center; margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--line) }
+.hl .acc { font: 700 14px var(--display); display: flex; gap: 12px; justify-content: center; flex-wrap: wrap } .hl .acc span { color: var(--muted); font-weight: 600 }
+.hl .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap }
+.hl .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 99px; background: var(--surface-2); font-size: 12.5px; font-weight: 600 }
+.hl .chip i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 var(--display); font-style: normal; color: #fff }
+.hl .chip.zero { opacity: .45 }
+.hl .key { font-size: 13.5px; max-width: 320px; text-wrap: balance } .hl .key b { font-weight: 700 }
+.hl .wait { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; align-items: center } .hl .wait u { display: block; height: 100%; background: var(--accent); transition: width .2s } .hl .wait i { width: 160px; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; display: block }
+#bannerReview.glow { animation: rvglow 1.6s ease-in-out infinite }
+@keyframes rvglow { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 18px var(--accent) } }
+@media (prefers-reduced-motion: reduce) { #bannerReview.glow { animation: none } }
 /* level rewards */
 body.ps-frost .piece.w { color: #f2fbff; -webkit-text-stroke-color: #4f9cc9; filter: drop-shadow(0 0 .6cqw #bfe9ff) } body.ps-frost .piece.b { color: #1d4f78; -webkit-text-stroke-color: #bfe6ff; filter: drop-shadow(0 0 .6cqw #8fd3ff) }
 body.ps-lava .piece.w { color: #ffe3b8; -webkit-text-stroke-color: #d9480f; filter: drop-shadow(0 0 .8cqw #ff7a1a) } body.ps-lava .piece.b { color: #3a0d02; -webkit-text-stroke: .34cqw #ff6a1a; filter: drop-shadow(0 0 .9cqw #ff4400) }
@@ -503,7 +516,7 @@ body.ps-ghost .piece { opacity: .55 } body.ps-ruby .piece.w { color: #ffd9de; -w
         <div class="overlay" id="promoOv" hidden><div class="promo" id="promo"></div></div>
         <div class="overlay" id="bannerOv" hidden>
           <div class="banner">
-            <div class="big" id="bannerIc" aria-hidden="true"></div><h2 id="bannerTitle"></h2><p id="bannerSub"></p><div class="delta" id="bannerDelta"></div><div class="bannerx" id="bannerX"></div>
+            <div class="big" id="bannerIc" aria-hidden="true"></div><h2 id="bannerTitle"></h2><p id="bannerSub"></p><div class="delta" id="bannerDelta"></div><div class="bannerx" id="bannerX"></div><div class="hl" id="bannerHl" hidden></div>
             <div class="row"><button class="btn primary" id="bannerReview">Review game</button><button class="btn" id="bannerAgain">Play again</button><button class="btn" id="bannerClose">See the board</button></div>
           </div>
         </div>
@@ -1741,7 +1754,48 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     dEl.className = 'delta ' + (delta >= 0 ? 'up' : 'down');
     $('bannerAgain').textContent = mode === 'online' ? 'Back to lobby' : 'Play again';
     $('bannerOv').hidden = false;
+    $('bannerHl').hidden = true; if (mode !== 'puzzle') setTimeout(() => gameHighlights(game), 400);
     render();
+  }
+
+  /* ---------- end-of-game highlights, like chess.com: a taste of how you played, to tempt you into game review ---------- */
+  async function gameHighlights(g) {
+    const box = $('bannerHl'), btn = $('bannerReview'), n = g.moves.length;
+    btn.classList.remove('glow');
+    if (n < 6) { box.hidden = true; return; }
+    box.hidden = false; box.textContent = '';
+    const wait = document.createElement('div'), bar = document.createElement('i'), u = document.createElement('u'), t = document.createElement('span');
+    wait.className = 'wait'; t.textContent = 'Checking your moves…'; bar.append(u); wait.append(t, bar); box.append(wait);
+    const alive = () => game === g && finished && !review;
+    const A = await rvRun(g, alive, k => { u.style.width = Math.round(k / (n + 1) * 100) + '%'; });
+    if (!A) return;
+    const { plies } = classifyGame(g, A);
+    if (!(await brillVerify(g, plies, alive))) return;
+    const sides = mode === 'local' ? ['w', 'b'] : [myColor], label = c => mode === 'local' ? (c === 'w' ? 'White' : 'Black') : 'You';
+    const acc = c => { const l = plies.filter(q => q.color === c); return l.length ? Math.round(l.reduce((x, q) => x + q.acc, 0) / l.length) : 0; };
+    box.textContent = '';
+    const ac = document.createElement('div'); ac.className = 'acc';
+    sides.concat(mode === 'local' ? [] : [myColor === 'w' ? 'b' : 'w']).forEach(c => { const sp = document.createElement('div'), lb = document.createElement('span'); lb.textContent = (sides.includes(c) ? label(c) : mode === 'bot' ? foe().name : names.opp || 'Opponent') + ' '; sp.append(lb, acc(c) + '%'); ac.append(sp); });
+    const chips = document.createElement('div'); chips.className = 'chips';
+    const mine = plies.filter(q => sides.includes(q.color));
+    ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'].forEach(k => {
+      const c = mine.filter(q => q.cls === k).length, ch = document.createElement('span'), i = document.createElement('i');
+      ch.className = 'chip' + (c ? '' : ' zero'); i.textContent = CLS[k].sym; i.style.background = 'var(--c-' + k + ')';
+      ch.append(i, c + ' ' + CLS[k].label + (c === 1 || ['best', 'great', 'brilliant'].includes(k) ? '' : k === 'miss' ? 'es' : 's')); chips.append(ch);
+    });
+    const name = i => (Math.floor(i / 2) + 1) + (g.states[i].turn === 'w' ? '. ' : '... ') + g.moves[i].san;
+    const pick = k => plies.findIndex(q => q.cls === k && sides.includes(q.color));
+    const key = document.createElement('div'); key.className = 'key';
+    const b = document.createElement('b'), say = (txt, i, end) => { b.textContent = name(i); key.append(txt[0], b, txt[1] + end); };
+    let i;
+    if ((i = pick('brilliant')) >= 0) say(['‼ ', ' was Brilliant!'], i, ' See why in review.');
+    else if ((i = pick('great')) >= 0) say(['! ', ' was a Great move.'], i, ' Find out what made it great.');
+    else if ((i = pick('blunder')) >= 0) say(['?? ', ' was a blunder.'], i, ' See the move you missed.');
+    else if ((i = pick('miss')) >= 0) say(['× ', ' missed a chance to win.'], i, ' See what was there.');
+    else if ((i = pick('mistake')) >= 0) say(['? ', ' was a mistake.'], i, ' Review it to learn the better move.');
+    else key.textContent = 'Clean game! Review it to see your best moves.';
+    box.append(ac, chips, key);
+    btn.classList.add('glow');
   }
   const _finish = finish;
   finish = function (result, reason, oppElo) { _finish(result, reason, mode === 'online' ? oppElo : null); };
@@ -2569,29 +2623,105 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     return (engQ = engQ.then(run, run));
   }
   /* Like chess.com: a move is a sacrifice when, after it, the other side can win at least a minor piece's worth
-     from you (the piece that moved, or any piece you left hanging), counting what you just took. */
+     from you (the piece that moved, or a piece the move left hanging), counting what you just took.
+     A piece that was already hanging before the move, and is still sitting on the same square, does not count:
+     that is ignoring a threat, not a sacrifice. */
+  function hangList(state, me) {
+    const out = [];
+    E.legal(state).forEach(r => {
+      if (!r.captured || E.colorOf(r.captured) !== me) return;
+      const v = PVAL[r.captured.toLowerCase()]; if (!(v >= 3)) return;
+      const back = E.legal(r.next || E.make(state, r)).some(x => x.to === r.to), loss = back ? v - PVAL[r.piece.toLowerCase()] : v;
+      if (loss >= 2) out.push({ sq: r.to, loss });
+    });
+    return out;
+  }
   function sacrifice(st, m) {
     const next = m.next || E.make(st, m), me = st.turn, gain = m.captured ? PVAL[m.captured.toLowerCase()] : 0;
+    let old = new Set();
+    try { old = new Set(hangList({ b: st.b, turn: me === 'w' ? 'b' : 'w', castle: st.castle, ep: -1, half: st.half, full: st.full }, me).map(h => h.sq)); } catch (e) {}
     let worst = 0;
-    E.legal(next).forEach(r => {
-      if (!r.captured || E.colorOf(r.captured) !== me) return;
-      const v = PVAL[r.captured.toLowerCase()]; if (v < 3) return;
-      const back = E.legal(r.next).some(x => x.to === r.to), loss = back ? v - PVAL[r.piece.toLowerCase()] : v;
-      if (loss > worst) worst = loss;
-    });
+    hangList(next, me).forEach(h => { if (old.has(h.sq) && h.sq !== m.to && next.b[h.sq] === st.b[h.sq]) return; if (h.loss > worst) worst = h.loss; });
     return worst - gain >= 2;
   }
-  /* A brilliant move: a sacrifice that is as good as the best move (within 3%), leaves you at least close to level,
-     and you were not already completely winning without it. */
-  /* Brilliant (sPlayed/sAlt are Stockfish scores, when known):
-     1. it finds a forced checkmate (mate in 2 or more) that no other move has, or
-     2. it gives up material, is about as good as the best move, and the sacrifice pays off:
-        you end up better, or it is clearly better than anything else (like a sacrifice that saves the game). */
-  const mateScore = v => v != null && v >= 90000;
-  function brilliantOk(st, m, wBest, wPlayed, w2, sPlayed, sAlt) {
-    if (E.legal(st).length < 2 || wBest - wPlayed >= 5) return false;
-    if (mateScore(sPlayed) && sPlayed <= 99998 && !mateScore(sAlt)) return true;
-    return wPlayed >= 35 && w2 < 98 && sacrifice(st, m) && (wPlayed >= 50 || wPlayed - w2 >= 8);
+  /* Brilliant, by chess.com's rules:
+     1. it is a real piece sacrifice (see above),
+     2. it is the best move, or within 2% of it,
+     3. you are not worse after it (50% or better),
+     4. you were not already completely winning without it (the next best move is under 90%).
+     A forced mate without a sacrifice is Best or Great, never Brilliant. Every brilliant is double-checked with a
+     longer Stockfish search (brillConfirm) before it is shown anywhere. */
+  function brilliantOk(st, m, wBest, wPlayed, w2) {
+    if (E.legal(st).length < 2 || m.promo) return false;
+    if (wBest - wPlayed > 2 || wPlayed < 50 || w2 >= 90) return false;
+    return sacrifice(st, m);
+  }
+  const brillOkCache = new Map();
+  function brillConfirm(st, m) {
+    const key = E.toFen(st) + ' ' + E.uci(m);
+    if (!brillOkCache.has(key)) {
+      if (brillOkCache.size > 200) brillOkCache.clear();
+      brillOkCache.set(key, (async () => {
+        if (!sacrifice(st, m)) return false;
+        const after = m.next || E.make(st, m), uci = E.uci(m);
+        if (!E.legal(after).length) return false;
+        const deep = await engineAsk(E.toFen(st), 2500, 2);
+        if (!deep || !deep[0]) return false;
+        let wp;
+        if (deep[0].u === uci) wp = winPct(deep[0].score);
+        else { const b = await engineAsk(E.toFen(after), 2000, 1); if (!b || !b[0]) return false; wp = winPct(-b[0].score); }
+        const top = winPct(deep[0].score), alt = deep.find(x => x.u !== uci);
+        return brilliantOk(st, m, Math.max(top, wp), wp, alt ? winPct(alt.score) : top);
+      })().catch(() => false));
+    }
+    return brillOkCache.get(key);
+  }
+  /* game review and the end-of-game highlights share Stockfish's answers, so review opens instantly afterwards */
+  const rvCache = new Map();
+  const rvMs = n => Math.round(Math.max(180, Math.min(600, 20000 / n)));
+  function rvAsk(fen, ms) { const k = fen + '|' + ms; if (!rvCache.has(k)) { if (rvCache.size > 600) rvCache.clear(); rvCache.set(k, engineAsk(fen, ms, 2).catch(e => { rvCache.delete(k); throw e; })); } return rvCache.get(k); }
+  async function rvRun(g, alive, step) {
+    const n = g.moves.length, ms = rvMs(n), A = [];
+    for (let i = 0; i <= n; i++) {
+      const st = i < n ? g.states[i] : g.s, legal = E.legal(st);
+      let r = null;
+      if (legal.length) { r = await rvAsk(E.toFen(st), ms); if (!alive()) return null; }
+      A.push(r || [{ u: null, score: legal.length ? 0 : E.inCheck(st) ? -100000 : 0 }]);
+      if (step) step(i + 1);
+    }
+    return A;
+  }
+  function classifyGame(g, A) {
+    const n = g.moves.length, plies = [], ucis = g.moves.map(m => m.uci), std = E.toFen(g.states[0]) === E.START;
+    let bookTo = 0, opening = '';
+    if (std) OPENINGS.forEach(([nm, line]) => { let k = 0; while (k < line.length && k < n && line[k] === ucis[k]) k++; if (k > bookTo || (k === bookTo && k === line.length)) { bookTo = k; opening = nm; } });
+    if (bookTo < 2) opening = '';
+    for (let i = 0; i < n; i++) {
+      const st = g.states[i], rec = g.moves[i], a = A[i], legal = E.legal(st), bestM = legal.find(x => E.uci(x) === a[0].u) || rec.move;
+      const same = a[0].u === rec.uci, mated = !E.legal(rec.move.next || E.make(st, rec.move)).length && rec.check;
+      const played = mated ? 100000 : same ? a[0].score : Math.min(a[0].score, -A[i + 1][0].score);
+      const wb = winPct(a[0].score), wp = winPct(played), drop = mated ? 0 : Math.max(0, wb - wp), w2 = a[1] ? winPct(a[1].score) : wb;
+      const prev = plies[i - 1], retake = i > 0 && g.moves[i - 1].move.captured && g.moves[i - 1].move.to === rec.move.to;
+      let cls = same || mated ? 'best' : drop < 2 ? 'excellent' : drop < 5 ? 'good' : drop < 10 ? 'inaccuracy' : drop < 20 ? 'mistake' : 'blunder';
+      const base = cls;
+      if (i < bookTo && drop < 8) cls = 'book';
+      else if (!mated && brilliantOk(st, rec.move, wb, wp, same ? w2 : wb)) cls = 'brilliant';
+      else if (same && legal.length > 1 && a[1] && wb - w2 >= 15 && !retake && wb > 35) cls = 'great';
+      else if (drop >= 10 && prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && wp >= 42) cls = 'miss';
+      plies.push({ cls, base, color: st.turn, best: bestM, bestSan: E.san(st, bestM), mate: a[0].score >= 90000, drop,
+        acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669)), evalW: (st.turn === 'w' ? 1 : -1) * played });
+    }
+    return { plies, opening };
+  }
+  /* quick searches can be fooled by a sacrifice, so every brilliant gets a long second look */
+  async function brillVerify(g, plies, alive) {
+    for (let i = 0; i < plies.length; i++) {
+      if (plies[i].cls !== 'brilliant') continue;
+      const ok = await brillConfirm(g.states[i], g.moves[i].move);
+      if (!alive()) return false;
+      if (!ok) plies[i].cls = plies[i].base;
+    }
+    return true;
   }
   const wide = () => matchMedia('(min-width: 1000px)').matches;
   let placed = '';
@@ -2615,32 +2745,11 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const token = ++reviewToken, g = game, n = g.moves.length;
     const me = review = { idx: n, plies: [], ready: false, started: false, done: 0, peek: null, retry: null };
     render();
-    const ms = Math.round(Math.max(180, Math.min(600, 20000 / n))), A = [];
-    for (let i = 0; i <= n; i++) {
-      const st = i < n ? g.states[i] : g.s, legal = E.legal(st);
-      let r = null;
-      if (legal.length) { r = await engineAsk(E.toFen(st), ms, 2); if (review !== me || token !== reviewToken) return; }
-      A.push(r || [{ u: null, score: legal.length ? 0 : E.inCheck(st) ? -100000 : 0 }]);
-      me.done = i + 1; renderReview();
-    }
-    const ucis = g.moves.map(m => m.uci), std = E.toFen(g.states[0]) === E.START;
-    let bookTo = 0; me.opening = '';
-    if (std) OPENINGS.forEach(([nm, line]) => { let k = 0; while (k < line.length && k < n && line[k] === ucis[k]) k++; if (k > bookTo || (k === bookTo && k === line.length)) { bookTo = k; me.opening = nm; } });
-    if (bookTo < 2) me.opening = '';
-    for (let i = 0; i < n; i++) {
-      const st = g.states[i], rec = g.moves[i], a = A[i], legal = E.legal(st), bestM = legal.find(x => E.uci(x) === a[0].u) || rec.move;
-      const same = a[0].u === rec.uci, mated = !E.legal(rec.move.next || E.make(st, rec.move)).length && rec.check;
-      const played = mated ? 100000 : same ? a[0].score : Math.min(a[0].score, -A[i + 1][0].score);
-      const wb = winPct(a[0].score), wp = winPct(played), drop = mated ? 0 : Math.max(0, wb - wp), w2 = a[1] ? winPct(a[1].score) : wb;
-      const prev = me.plies[i - 1], retake = i > 0 && g.moves[i - 1].move.captured && g.moves[i - 1].move.to === rec.move.to;
-      let cls = same || mated ? 'best' : drop < 2 ? 'excellent' : drop < 5 ? 'good' : drop < 10 ? 'inaccuracy' : drop < 20 ? 'mistake' : 'blunder';
-      if (i < bookTo && drop < 8) cls = 'book';
-      else if (brilliantOk(st, rec.move, wb, mated ? 100 : wp, same ? w2 : wb, same ? a[0].score : null, same ? (a[1] ? a[1].score : null) : a[0].score)) cls = 'brilliant';
-      else if (same && legal.length > 1 && a[1] && wb - w2 >= 15 && !retake && wb > 35) cls = 'great';
-      else if (drop >= 10 && prev && (prev.cls === 'mistake' || prev.cls === 'blunder') && wp >= 42) cls = 'miss';
-      me.plies.push({ cls, color: st.turn, best: bestM, bestSan: E.san(st, bestM), mate: a[0].score >= 90000, drop,
-        acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669)), evalW: (st.turn === 'w' ? 1 : -1) * played });
-    }
+    const alive = () => review === me && token === reviewToken;
+    const A = await rvRun(g, alive, k => { me.done = k; renderReview(); });
+    if (!A) return;
+    const res = classifyGame(g, A); me.opening = res.opening; me.plies = res.plies;
+    if (!(await brillVerify(g, me.plies, alive))) return;
     me.ready = true; me.stats = {}; unlock('review');
     if (me.plies.some(q => q.cls === 'brilliant' && (mode === 'local' || q.color === myColor))) unlock('brill');
     const avg = l => l.length ? Math.round(l.reduce((x, q) => x + q.acc, 0) / l.length) : null;
@@ -3645,7 +3754,8 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
     const fen = E.toFen(game.s), p = brill.cache.get(fen);
     if (!p || brill.told === fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
     if (mode !== 'local' && game.s.turn !== myColor) return;
-    p.then(({ a, found }) => {
+    p.then(async ({ a, found }) => {
+      if (found.length) { const st0 = game.s, oks = await Promise.all(found.map(u => { const m = E.legal(st0).find(x => E.uci(x) === u); return m ? brillConfirm(st0, m) : false; })); found = found.filter((u, i) => oks[i]); }
       if (!found.length || brill.told === fen || E.toFen(game.s) !== fen || !brillTipOn() || finished || $('gameScreen').hidden) return;
       brill.told = fen;
       const moves = found.map(u => game.legal().find(x => E.uci(x) === u)).filter(Boolean);
@@ -3663,21 +3773,9 @@ window.STOCKFISH_SRC = "/*!\n * Stockfish copyright T. Romstad, M. Costalba, J. 
   function brillPlayed(before, rec) {
     if (!(brillFxOn() || brillTipOn())) return;
     const g = game, n = g.moves.length;
-    brillLook(before).then(async ({ a, found }) => {
-      if (game !== g) return;
-      if (!found.includes(rec.uci)) {
-        /* Stockfish had little time, so it can miss a deep sacrifice. If the move gave something up,
-           check the position after it, the same way game review does. */
-        if (!a || !a[0] || !sacrifice(before, rec.move)) return;
-        const after = rec.move.next || E.make(before, rec.move), mate = !E.legal(after).length && E.inCheck(after);
-        const deep = await engineAsk(E.toFen(before), 2000, 2);
-        if (!deep || !deep[0] || game !== g) return;
-        let wp = 100;
-        if (deep[0].u === rec.uci) wp = winPct(deep[0].score);
-        else if (!mate) { const b = await engineAsk(E.toFen(after), 2000, 1); if (!b || !b[0] || game !== g) return; wp = winPct(-b[0].score); }
-        const top = winPct(deep[0].score), wb = Math.max(top, wp), alt = deep.find(x => x.u !== rec.uci), w2 = alt ? winPct(alt.score) : top;
-        if (!brilliantOk(before, rec.move, wb, wp, w2, deep[0].u === rec.uci ? deep[0].score : null, alt ? alt.score : null)) return;
-      }
+    if (!sacrifice(before, rec.move)) return;
+    brillConfirm(before, rec.move).then(ok => {
+      if (!ok || game !== g) return;
       const mine = before.turn === myColor;
       const who = mode === 'local' ? (before.turn === 'w' ? 'White' : 'Black') : mine ? 'You' : mode === 'bot' ? foe().name : names.opp || 'Your opponent';
       if (mode === 'online' && og && og.p2p) { try { rtcSend(og, { t: 'brill', c: before.turn, san: rec.san, to: rec.move.to, n }); } catch (e) {} }
